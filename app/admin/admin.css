@@ -1853,3 +1853,25 @@ p.admin-error {
   border-color: #c48cff;
   outline: none;
 }
+
+/* Quantity box with its "Unlimited" switch beside it. */
+.admin-qty {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-qty input[name="quantity"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-qty input[name="quantity"]:disabled {
+  opacity: 0.45;
+}
+
+.admin-check-inline {
+  flex: none;
+  align-self: center;
+  height: auto;
+}

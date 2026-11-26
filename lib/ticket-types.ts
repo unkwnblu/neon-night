@@ -6,7 +6,8 @@ export type TicketTier = {
   name: string;
   description: string | null;
   priceNaira: number;
-  quantity: number;
+  /** null = unlimited. */
+  quantity: number | null;
   /** ISO date-time */
   salesStart: string;
   /** ISO date-time, or null for "until sold out / the event" */
@@ -16,7 +17,13 @@ export type TicketTier = {
 };
 
 /** What the public page gets: hidden tiers are never sent, and only how many are left, not sales. */
-export type PublicTier = Omit<TicketTier, "hidden" | "sortOrder"> & { remaining: number };
+export type PublicTier = Omit<TicketTier, "hidden" | "sortOrder"> & {
+  /** null = unlimited (never sells out). */
+  remaining: number | null;
+};
+
+/** Left in a tier; null when it's unlimited. */
+export const ticketsLeft = (quantity: number | null, taken: number) => (quantity === null ? null : Math.max(quantity - taken, 0));
 
 export type TierStatus = "upcoming" | "on-sale" | "ended";
 
@@ -74,7 +81,8 @@ export function parseTierForm(form: FormData): { input: TierInput; errors: null 
   const name = String(form.get("name") ?? "").trim();
   const description = String(form.get("description") ?? "").trim();
   const priceNaira = wholeNumber(form.get("price"));
-  const quantity = wholeNumber(form.get("quantity"));
+  const unlimited = form.get("unlimited") === "on";
+  const quantity = unlimited ? null : wholeNumber(form.get("quantity"));
   const salesStart = lagosLocalToIso(String(form.get("salesStart") ?? ""));
   const endText = String(form.get("salesEnd") ?? "");
   const salesEnd = endText ? lagosLocalToIso(endText) : null;
@@ -85,7 +93,8 @@ export function parseTierForm(form: FormData): { input: TierInput; errors: null 
   if (description.length > 200) errors.description = "Keep the description under 200 characters.";
   if (Number.isNaN(priceNaira)) errors.priceNaira = "Enter the price in naira as a whole number, e.g. 5000.";
   else if (priceNaira > 10_000_000) errors.priceNaira = "That price looks too high.";
-  if (Number.isNaN(quantity) || quantity < 1) errors.quantity = "Enter how many tickets are available (at least 1).";
+  if (quantity !== null && (Number.isNaN(quantity) || quantity < 1))
+    errors.quantity = "Enter how many tickets are available (at least 1), or tick Unlimited.";
   if (!salesStart) errors.salesStart = "Pick the date and time this tier goes on sale.";
   if (endText && !salesEnd) errors.salesEnd = "That end time isn't valid.";
   else if (salesStart && salesEnd && Date.parse(salesEnd) <= Date.parse(salesStart))

@@ -32,18 +32,18 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
   const v = state.values;
   const errors = state.errors ?? {};
 
-  const buyable = (t: PublicTier) => now !== null && t.remaining > 0 && tierStatus(t, now) === "on-sale";
+  const buyable = (t: PublicTier) => now !== null && t.remaining !== 0 && tierStatus(t, now) === "on-sale";
   const [picked, setTierId] = useState(v?.tierId ?? "");
   const [qty, setQty] = useState(Number(v?.quantity ?? 1));
   // Until the buyer picks, default to the first tier that's on sale.
   const tierId = picked || (now === null ? "" : (tiers.find(buyable)?.id ?? ""));
   const tier = tiers.find((t) => t.id === tierId);
-  const max = tier ? Math.min(MAX_PER_ORDER, tier.remaining) : MAX_PER_ORDER;
+  const max = tier ? Math.min(MAX_PER_ORDER, tier.remaining ?? MAX_PER_ORDER) : MAX_PER_ORDER;
   const total = tier ? tier.priceNaira * qty : 0;
 
   const anyOnSale = tiers.some(buyable);
   const nextOpen = tiers
-    .filter((t) => now !== null && t.remaining > 0 && tierStatus(t, now) === "upcoming")
+    .filter((t) => now !== null && t.remaining !== 0 && tierStatus(t, now) === "upcoming")
     .map((t) => t.salesStart)
     .sort()[0];
 
@@ -65,7 +65,7 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
                 disabled={disabled}
                 onChange={() => {
                   setTierId(t.id);
-                  setQty((q) => Math.min(q, Math.max(1, Math.min(MAX_PER_ORDER, t.remaining))));
+                  setQty((q) => Math.min(q, Math.max(1, Math.min(MAX_PER_ORDER, t.remaining ?? MAX_PER_ORDER))));
                 }}
               />
               <span className="tk-tier-body">
@@ -79,7 +79,7 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
                       : status === "ended"
                         ? "Sales closed"
                         : status === "on-sale"
-                          ? t.remaining <= 5
+                          ? t.remaining !== null && t.remaining <= 5
                             ? `Only ${t.remaining} left`
                             : "On sale"
                           : ""}

@@ -4,7 +4,8 @@ import { useActionState, useEffect, useState } from "react";
 import { formatNaira, MANUAL_METHODS, PAYMENT_METHODS } from "@/lib/ticket-types";
 import { recordSaleAction, type SaleFormState } from "./actions";
 
-type TierOption = { id: string; name: string; priceNaira: number; remaining: number; hidden: boolean };
+/** remaining is null for an unlimited tier. */
+type TierOption = { id: string; name: string; priceNaira: number; remaining: number | null; hidden: boolean };
 
 export type { TierOption };
 
@@ -49,7 +50,7 @@ function SaleFields({
           </option>
           {tiers.map((t) => (
             <option key={t.id} value={t.id} disabled={t.remaining === 0}>
-              {t.name} · {formatNaira(t.priceNaira)} · {t.remaining === 0 ? "sold out" : `${t.remaining} left`}
+              {t.name} · {formatNaira(t.priceNaira)} · {t.remaining === null ? "unlimited" : t.remaining === 0 ? "sold out" : `${t.remaining} left`}
               {t.hidden ? " (hidden)" : ""}
             </option>
           ))}

@@ -50,13 +50,11 @@ async function Tiers() {
                   </div>
                   <div>
                     <dt>Sold</dt>
-                    <dd>
-                      {t.sold} / {t.quantity}
-                    </dd>
+                    <dd>{t.quantity === null ? t.sold : `${t.sold} / ${t.quantity}`}</dd>
                   </div>
                   <div>
                     <dt>Left</dt>
-                    <dd>{t.remaining}</dd>
+                    <dd>{t.remaining === null ? "No limit" : t.remaining}</dd>
                   </div>
                 </dl>
                 <span className="ad-chevron" aria-hidden />

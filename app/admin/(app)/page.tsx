@@ -27,7 +27,10 @@ async function Overview() {
   const { tiers, sales, totals, byMethod, daily } = await getDashboard({ owner });
   const visible = tiers.filter((t) => !t.hidden);
   const firstDrop = visible.map((t) => t.salesStart).sort()[0];
-  const pct = totals.capacity ? Math.round((totals.sold / totals.capacity) * 100) : 0;
+  // With an unlimited tier there's no overall cap, so the bar shows each tier's share of sales instead.
+  const cap = totals.capacity;
+  const pct = cap ? Math.round((totals.sold / cap) * 100) : 0;
+  const barBase = Math.max(cap ?? totals.sold, 1);
   const recent = sales.slice(0, 6);
   const avgOrder = totals.orders ? Math.round(totals.revenue / totals.orders) : 0;
   const methodTotal = byMethod.reduce((n, m) => n + m.revenue, 0);
@@ -74,15 +77,24 @@ async function Overview() {
         </div>
         <div className="ad-hero-progress">
           <div className="ad-hero-figure">
-            <b>{pct}%</b>
-            <span>
-              sold · {totals.sold.toLocaleString("en-NG")} of {totals.capacity.toLocaleString("en-NG")} tickets
-            </span>
+            {cap === null ? (
+              <>
+                <b>{totals.sold.toLocaleString("en-NG")}</b>
+                <span>tickets sold · no overall limit</span>
+              </>
+            ) : (
+              <>
+                <b>{pct}%</b>
+                <span>
+                  sold · {totals.sold.toLocaleString("en-NG")} of {cap.toLocaleString("en-NG")} tickets
+                </span>
+              </>
+            )}
           </div>
-          <div className="ad-stackbar" role="img" aria-label={`${totals.sold} of ${totals.capacity} tickets sold`}>
+          <div className="ad-stackbar" role="img" aria-label={cap === null ? `${totals.sold} tickets sold` : `${totals.sold} of ${cap} tickets sold`}>
             {tiers.map((t) =>
               t.sold ? (
-                <span key={t.id} style={{ width: `${(t.sold / Math.max(totals.capacity, 1)) * 100}%` }} title={`${t.name}: ${t.sold}`} />
+                <span key={t.id} style={{ width: `${(t.sold / barBase) * 100}%` }} title={`${t.name}: ${t.sold}`} />
               ) : null,
             )}
           </div>
@@ -91,11 +103,11 @@ async function Overview() {
 
       <div className="ad-kpis">
         <Kpi icon={<IconWallet />} label="Revenue" value={naira(totals.revenue)} note={totals.refunds ? `${totals.refunds} refunded` : "After refunds"} />
-        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={`of ${totals.capacity.toLocaleString("en-NG")} available`} />
+        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`} />
         <Kpi
           icon={<IconBox />}
           label="Tickets left"
-          value={totals.remaining.toLocaleString("en-NG")}
+          value={totals.remaining === null ? "No limit" : totals.remaining.toLocaleString("en-NG")}
           note={totals.held ? `${totals.held} held in checkout` : `across ${tiers.length} tier${tiers.length === 1 ? "" : "s"}`}
         />
         <Kpi

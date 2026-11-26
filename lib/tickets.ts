@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { isSupabaseConfigured, supabase } from "./supabase";
-import type { PublicTier, TicketTier, TierInput } from "./ticket-types";
+import { ticketsLeft, type PublicTier, type TicketTier, type TierInput } from "./ticket-types";
 
 export const TIERS_TAG = "ticket-tiers";
 
@@ -11,7 +11,7 @@ type Row = {
   name: string;
   description: string | null;
   price_naira: number;
-  quantity: number;
+  quantity: number | null;
   sales_start: string;
   sales_end: string | null;
   sort_order: number;
@@ -91,7 +91,7 @@ export async function getPublicTiers(): Promise<PublicTier[]> {
       quantity: t.quantity,
       salesStart: t.salesStart,
       salesEnd: t.salesEnd,
-      remaining: Math.max(t.quantity - (sold.get(t.id) ?? 0), 0),
+      remaining: ticketsLeft(t.quantity, sold.get(t.id) ?? 0),
     };
   });
 }

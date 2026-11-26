@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { supabase } from "./supabase";
-import { lagosDay, type PaymentMethod, type Sale, type SaleInput, type TicketTier } from "./ticket-types";
+import { lagosDay, ticketsLeft, type PaymentMethod, type Sale, type SaleInput, type TicketTier } from "./ticket-types";
 import { getAllTiers } from "./tickets";
 
 type SaleRow = {
@@ -77,7 +77,8 @@ export async function refundSale(id: string) {
   if (voidError) throw new Error(voidError.message);
 }
 
-export type TierStats = TicketTier & { sold: number; held: number; remaining: number; revenue: number };
+/** remaining is null for an unlimited tier. */
+export type TierStats = TicketTier & { sold: number; held: number; remaining: number | null; revenue: number };
 export type DayPoint = { day: string; tickets: number; revenue: number };
 
 export type Dashboard = {
@@ -87,8 +88,9 @@ export type Dashboard = {
     revenue: number;
     sold: number;
     held: number;
-    capacity: number;
-    remaining: number;
+    /** null when any tier is unlimited, so there's no overall cap. */
+    capacity: number | null;
+    remaining: number | null;
     orders: number;
     refunds: number;
     online: number;
@@ -136,7 +138,7 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
     // Tickets sold counts every paid sale, publicity ones included.
     const sold = allPaid.filter((s) => s.tierId === t.id).reduce((n, s) => n + s.quantity, 0);
     const held = holding.filter((r) => r.tier_id === t.id).reduce((n, r) => n + r.quantity, 0);
-    return { ...t, sold, held, remaining: Math.max(t.quantity - sold - held, 0), revenue: mine.reduce((n, s) => n + s.totalNaira, 0) };
+    return { ...t, sold, held, remaining: ticketsLeft(t.quantity, sold + held), revenue: mine.reduce((n, s) => n + s.totalNaira, 0) };
   });
 
   const byMethod = new Map<PaymentMethod, { revenue: number; orders: number }>();
@@ -167,7 +169,7 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
     }
   }
 
-  const capacity = tierStats.reduce((n, t) => n + t.quantity, 0);
+  const capacity = tierStats.some((t) => t.quantity === null) ? null : tierStats.reduce((n, t) => n + (t.quantity ?? 0), 0);
   const sold = tierStats.reduce((n, t) => n + t.sold, 0);
   const held = tierStats.reduce((n, t) => n + t.held, 0);
   const revenue = paid.reduce((n, s) => n + s.totalNaira, 0);
@@ -180,7 +182,7 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
       sold,
       held,
       capacity,
-      remaining: Math.max(capacity - sold - held, 0),
+      remaining: capacity === null ? null : Math.max(capacity - sold - held, 0),
       orders: paid.length,
       refunds: sales.filter((s) => s.status === "refunded").length,
       online: paid.filter((s) => s.source === "online").length,

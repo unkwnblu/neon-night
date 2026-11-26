@@ -164,7 +164,7 @@ function TierList({ tiers }: { tiers: PublicTier[] }) {
               {soldOut
                 ? "Sold out"
                 : status === "on-sale"
-                ? t.remaining <= 5
+                ? t.remaining !== null && t.remaining <= 5
                   ? `Only ${t.remaining} left`
                   : "On sale now"
                 : status === "ended"

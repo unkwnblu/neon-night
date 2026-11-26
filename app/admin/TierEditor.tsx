@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { isoToLagosLocal, type TicketTier } from "@/lib/ticket-types";
 import { removeTier, saveTier, type DeleteState, type TierFormState } from "./actions";
 
@@ -12,6 +12,8 @@ export function TierEditor({ tier }: { tier?: TicketTier }) {
   // After a failed save, refill with what was typed; otherwise show the saved tier (or blanks).
   const v = state.values;
   const val = (field: string, saved: string | number | undefined | null) => v?.[field] ?? (saved == null ? "" : String(saved));
+  // A saved tier with no quantity is unlimited; a brand-new tier starts limited.
+  const [unlimited, setUnlimited] = useState(v ? v.unlimited === "on" : tier ? tier.quantity === null : false);
 
   return (
     <form action={action} className="admin-form" noValidate>
@@ -23,7 +25,20 @@ export function TierEditor({ tier }: { tier?: TicketTier }) {
         <input name="price" inputMode="numeric" defaultValue={val("price", tier?.priceNaira)} placeholder="5000" required />
       </Field>
       <Field label="Quantity" error={errors.quantity}>
-        <input name="quantity" inputMode="numeric" defaultValue={val("quantity", tier?.quantity)} placeholder="200" required />
+        <div className="admin-qty">
+          <input
+            name="quantity"
+            inputMode="numeric"
+            defaultValue={val("quantity", tier?.quantity)}
+            placeholder={unlimited ? "No limit" : "200"}
+            disabled={unlimited}
+            required={!unlimited}
+          />
+          <label className="admin-check admin-check-inline">
+            <input type="checkbox" name="unlimited" checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} />
+            <span>Unlimited</span>
+          </label>
+        </div>
       </Field>
       <Field label="Goes on sale (Lagos time)" error={errors.salesStart}>
         <input type="datetime-local" name="salesStart" defaultValue={val("salesStart", isoToLagosLocal(tier?.salesStart ?? null))} required />
