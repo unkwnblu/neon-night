@@ -8,7 +8,7 @@ export function LoginForm() {
   return (
     <form action={action} className="admin-card admin-stack">
       <label className="admin-field">
-        <span>Admin password</span>
+        <span>Password</span>
         <input type="password" name="password" autoComplete="current-password" required autoFocus />
       </label>
       {state.error && <p className="admin-error" role="alert">{state.error}</p>}

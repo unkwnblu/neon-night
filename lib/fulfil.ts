@@ -18,7 +18,11 @@ type SaleRow = {
   buyer_name: string;
   buyer_email: string;
   quantity: number;
+  group_size: number;
   unit_price_naira: number;
+  discount_naira: number;
+  discount_code: string | null;
+  discount_percent: number | null;
   total_naira: number;
   payment_method: PaymentMethod;
   checkout_id: string | null;
@@ -41,14 +45,15 @@ export async function fulfilSale(saleId: string, { force = false } = {}) {
   const { data: sale, error } = await db
     .from("ticket_sales")
     .select(
-      "id, tier_id, buyer_name, buyer_email, quantity, unit_price_naira, total_naira, payment_method, checkout_id, status, paid_at, created_at, receipt_sent_at, tickets_sent_at, ticket_tiers(name, description)",
+      "id, tier_id, buyer_name, buyer_email, quantity, group_size, unit_price_naira, discount_naira, discount_code, discount_percent, total_naira, payment_method, checkout_id, status, paid_at, created_at, receipt_sent_at, tickets_sent_at, ticket_tiers(name, description)",
     )
     .eq("id", saleId)
     .single<SaleRow>();
   if (error || !sale) throw new Error(`Order ${saleId} not found: ${error?.message}`);
   if (sale.status !== "paid") return { skipped: `order is ${sale.status}` };
 
-  const tickets = await issueTickets(sale.id, sale.tier_id, sale.quantity);
+  // One ticket (QR code) per person: a Group of 5 bought twice is 10 tickets.
+  const tickets = await issueTickets(sale.id, sale.tier_id, sale.quantity * sale.group_size);
   if (!isEmailConfigured()) return { skipped: "email not configured", tickets: tickets.length };
 
   const order: OrderForEmail = {
@@ -58,7 +63,11 @@ export async function fulfilSale(saleId: string, { force = false } = {}) {
     tierName: sale.ticket_tiers?.name ?? "Ticket",
     tierDescription: sale.ticket_tiers?.description ?? null,
     quantity: sale.quantity,
+    groupSize: sale.group_size,
     unitPriceNaira: sale.unit_price_naira,
+    discountNaira: sale.discount_naira,
+    discountCode: sale.discount_code,
+    discountPercent: sale.discount_percent,
     totalNaira: sale.total_naira,
     paymentMethod: sale.payment_method,
     checkoutId: sale.checkout_id,

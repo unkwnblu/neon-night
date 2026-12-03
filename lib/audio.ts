@@ -19,6 +19,8 @@ type Engine = {
   ctx: AudioContext;
   master: GainNode;
   filter: BiquadFilterNode;
+  /** The synthesised loop's own volume, so a song can take over from it. */
+  synthBus: GainNode;
   noise: AudioBuffer;
   step: number;
   nextTime: number;
@@ -33,10 +35,19 @@ type Engine = {
   dispose: () => void;
 };
 
+/** A song playing in place of the loop (see playTrack). */
+type Playing = { src: string; source: AudioBufferSourceNode; gain: GainNode };
+
 // Kept on globalThis so a hot reload in development reuses the one engine
 // instead of leaving the old loop playing underneath a new one.
-const state = ((globalThis as unknown as { __neonNightAudio?: { engine: Engine | null; muted: boolean } })
-  .__neonNightAudio ??= { engine: null, muted: false });
+const state = ((
+  globalThis as unknown as {
+    __neonNightAudio?: { engine: Engine | null; muted: boolean; playing: Playing | null; want: string | null };
+  }
+).__neonNightAudio ??= { engine: null, muted: false, playing: null, want: null });
+// Older hot-reloaded state objects may lack the newer fields.
+state.playing ??= null;
+state.want ??= null;
 
 function burst(e: Engine, t: number, type: BiquadFilterType, freq: number, level: number, dur: number, out: AudioNode) {
   const { ctx } = e;
@@ -148,12 +159,13 @@ function build(): Engine | null {
   filter.type = "lowpass";
   filter.frequency.value = 160;
   filter.Q.value = 0.9;
-  filter.connect(master);
+  const synthBus = ctx.createGain();
+  filter.connect(synthBus).connect(master);
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   const e: Engine = {
-    ctx, master, filter, noise, step: 0, nextTime: 0, origin: 0, begun: false, held: false, dropped: 0,
+    ctx, master, filter, synthBus, noise, step: 0, nextTime: 0, origin: 0, begun: false, held: false, dropped: 0,
     dispose: () => undefined,
   };
 
@@ -220,6 +232,8 @@ export async function startAudio() {
 export function stopAudio() {
   const e = state.engine;
   state.engine = null;
+  state.playing = null;
+  state.want = null;
   if (!e) return;
   // An engine left over from before a hot reload may predate dispose().
   if (typeof e.dispose === "function") e.dispose();
@@ -245,4 +259,99 @@ export function beatClock() {
   const e = state.engine;
   if (!e || !e.begun || e.ctx.state !== "running" || e.ctx.currentTime < e.origin) return null;
   return ((e.ctx.currentTime - e.origin) * BPM) / 60;
+}
+
+// ---------- Songs that take over from the loop (e.g. on an artist's stop) ----------
+
+const FADE = 0.9;
+const fetched = new Map<string, Promise<ArrayBuffer>>();
+const decoded = new WeakMap<AudioContext, Map<string, Promise<AudioBuffer>>>();
+
+function bytes(src: string) {
+  let p = fetched.get(src);
+  if (!p) {
+    p = fetch(src).then((r) => {
+      if (!r.ok) throw new Error(`Couldn't load ${src}: ${r.status}`);
+      return r.arrayBuffer();
+    });
+    p.catch(() => fetched.delete(src));
+    fetched.set(src, p);
+  }
+  return p;
+}
+
+function buffer(ctx: AudioContext, src: string) {
+  let perCtx = decoded.get(ctx);
+  if (!perCtx) decoded.set(ctx, (perCtx = new Map()));
+  let p = perCtx.get(src);
+  if (!p) {
+    // decodeAudioData detaches the bytes it's given, so hand it a copy and keep the original cached.
+    p = bytes(src).then((b) => ctx.decodeAudioData(b.slice(0)));
+    p.catch(() => perCtx!.delete(src));
+    perCtx.set(src, p);
+  }
+  return p;
+}
+
+/** Downloads (and, once audio is running, decodes) a song early so switching to it is instant. */
+export function preloadTrack(src: string) {
+  const e = state.engine;
+  void (e ? buffer(e.ctx, src) : bytes(src)).catch(() => undefined);
+}
+
+/**
+ * Fades the loop out and the song in. Starts `startAt` seconds into the song, and loops back to there.
+ * Calling it again for the song already playing does nothing.
+ */
+export async function playTrack(src: string, startAt = 0) {
+  state.want = src;
+  const e = state.engine;
+  if (!e || state.playing?.src === src) return;
+  let buf: AudioBuffer;
+  try {
+    buf = await buffer(e.ctx, src);
+  } catch {
+    return; // Couldn't load it: the loop just keeps playing.
+  }
+  // The visitor may have moved on (or audio stopped) while it loaded.
+  if (state.want !== src || state.engine !== e || state.playing?.src === src) return;
+  fadeOutPlaying(e);
+  const t = e.ctx.currentTime;
+  const gain = e.ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(1, t + FADE);
+  const source = e.ctx.createBufferSource();
+  const offset = Math.min(Math.max(startAt, 0), Math.max(buf.duration - 1, 0));
+  source.buffer = buf;
+  source.loop = true;
+  // When it reaches the end it goes back to the start point (e.g. the chorus), not the intro.
+  source.loopStart = offset;
+  source.loopEnd = buf.duration;
+  source.connect(gain).connect(e.master);
+  source.start(t, offset);
+  state.playing = { src, source, gain };
+  e.synthBus.gain.cancelScheduledValues(t);
+  e.synthBus.gain.setTargetAtTime(0, t, FADE / 3);
+}
+
+/** Fades the song out and brings the loop back. */
+export function stopTrack() {
+  state.want = null;
+  const e = state.engine;
+  if (!e || !state.playing) return;
+  fadeOutPlaying(e);
+  const t = e.ctx.currentTime;
+  e.synthBus.gain.cancelScheduledValues(t);
+  e.synthBus.gain.setTargetAtTime(1, t, FADE / 3);
+}
+
+function fadeOutPlaying(e: Engine) {
+  const p = state.playing;
+  if (!p) return;
+  state.playing = null;
+  const t = e.ctx.currentTime;
+  p.gain.gain.cancelScheduledValues(t);
+  p.gain.gain.setValueAtTime(Math.max(p.gain.gain.value, 0.0001), t);
+  p.gain.gain.exponentialRampToValueAtTime(0.0001, t + FADE);
+  p.source.stop(t + FADE + 0.05);
 }

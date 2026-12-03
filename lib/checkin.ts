@@ -32,7 +32,7 @@ type Row = {
   void: boolean;
   checked_in_at: string | null;
   ticket_tiers: { name: string; description: string | null } | null;
-  ticket_sales: { buyer_name: string; buyer_email: string; quantity: number; status: string } | null;
+  ticket_sales: { buyer_name: string; buyer_email: string; quantity: number; group_size: number; status: string } | null;
 };
 
 export async function lookupTicket(raw: string): Promise<ScanResult> {
@@ -40,7 +40,7 @@ export async function lookupTicket(raw: string): Promise<ScanResult> {
   if (!CODE.test(code)) return { kind: "not_found", code };
   const { data: t, error } = await supabase()
     .from("tickets")
-    .select("code, holder_number, void, checked_in_at, ticket_tiers(name, description), ticket_sales(buyer_name, buyer_email, quantity, status)")
+    .select("code, holder_number, void, checked_in_at, ticket_tiers(name, description), ticket_sales(buyer_name, buyer_email, quantity, group_size, status)")
     .eq("code", code)
     .maybeSingle<Row>();
   if (error) throw new Error(error.message);
@@ -54,7 +54,8 @@ export async function lookupTicket(raw: string): Promise<ScanResult> {
     tierName: t.ticket_tiers?.name ?? "Ticket",
     perk: t.ticket_tiers?.description ?? null,
     holderNumber: t.holder_number,
-    ofQuantity: t.ticket_sales?.quantity ?? 1,
+    // Tickets on the order: a Group of 5 bought twice is 10.
+    ofQuantity: (t.ticket_sales?.quantity ?? 1) * (t.ticket_sales?.group_size ?? 1),
     checkedInAt: t.checked_in_at,
   };
 }

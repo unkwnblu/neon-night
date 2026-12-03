@@ -1875,3 +1875,637 @@ p.admin-error {
   align-self: center;
   height: auto;
 }
+
+/* ---------- Sponsors ---------- */
+
+/* Logos sit on a light tile so dark logos stay visible on the dark admin. */
+.ad-sponsor-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 52px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #f4f6f3;
+}
+
+.ad-sponsor-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.ad-sponsor-logo small {
+  font-size: 11px;
+  color: #6b7468;
+}
+
+.ad-sponsor-logo-lg {
+  width: 140px;
+  height: 80px;
+}
+
+.ad-logo-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ad-logo-pick input[type="file"] {
+  height: auto;
+  padding: 0.55rem;
+  font-size: 13px;
+}
+
+/* ---------- Tiers page: sections of cards, editing in a side panel ---------- */
+
+.ad-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.ad-tg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.ad-tg-section + .ad-tg-section {
+  margin-top: 0.75rem;
+}
+
+.ad-tg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.ad-tg-head h2 {
+  font-size: 15px;
+}
+
+.ad-tg-head h2 span {
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ad-surface-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ad-text-2);
+}
+
+.ad-tg-head p {
+  font-size: 13px;
+  color: var(--ad-muted);
+}
+
+.ad-tg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 1rem;
+}
+
+.ad-tg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.2rem;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  transition: border-color 0.15s;
+}
+
+.ad-tg-card:hover {
+  border-color: var(--ad-border-strong);
+}
+
+.ad-tg-card.is-off {
+  background: transparent;
+  border-style: dashed;
+}
+
+.ad-tg-card.is-off :is(.ad-tg-price b, h3) {
+  color: var(--ad-text-2);
+}
+
+.ad-tg-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ad-tg-top h3 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.ad-tg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ad-pill-group {
+  background: rgb(120 170 255 / 0.14);
+  color: #9cc0ff;
+}
+
+.ad-tg-perk {
+  min-height: 3em;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ad-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ad-tg-price {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+/* Sold figures and the footer sit at the bottom, whatever the card's height. */
+.ad-tg-sold {
+  margin-top: auto;
+}
+
+.ad-tg-price b {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-tg-price span {
+  font-size: 12.5px;
+  color: var(--ad-muted);
+}
+
+.ad-tg-sold .ad-meter {
+  margin-top: 0;
+}
+
+.ad-tg-sold-figs {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.45rem;
+  font-size: 13px;
+  color: var(--ad-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-tg-sold-figs b {
+  color: var(--ad-text);
+}
+
+.ad-tg-held {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 12px;
+  color: var(--ad-amber);
+}
+
+.ad-tg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--ad-border);
+  font-size: 12.5px;
+  color: var(--ad-muted);
+}
+
+/* Archive of ended and hidden tiers, collapsed by default. */
+.ad-tg-archive > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--ad-border-strong);
+  border-radius: var(--ad-radius);
+}
+
+.ad-tg-archive > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ad-tg-archive > summary .ad-chevron {
+  margin-left: auto;
+  align-self: center;
+}
+
+.ad-tg-archive[open] > summary .ad-chevron {
+  transform: rotate(225deg) translate(-2px, -2px);
+}
+
+.ad-tg-archive > summary:focus-visible {
+  outline: 2px solid var(--ad-accent);
+  outline-offset: 2px;
+}
+
+/* Side panel for the tier form. */
+.ad-dialog.ad-drawer {
+  width: min(620px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  overflow-y: auto;
+}
+
+.ad-dialog.ad-drawer[open] {
+  animation: ad-slide 0.2s ease-out;
+}
+
+@keyframes ad-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+.ad-drawer .ad-dialog-body {
+  padding: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .ad-dialog.ad-drawer {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .ad-drawer .ad-dialog-body {
+    padding: 1.1rem 16px 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-dialog.ad-drawer[open] {
+    animation: none;
+  }
+}
+
+.ad-tg-card.is-off .ad-meter span {
+  background: var(--ad-muted);
+}
+
+/* ---------- Sponsors grid ---------- */
+
+.ad-sp-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+
+.ad-sp-logo {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  background: #f4f6f3;
+}
+
+.ad-sp-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.ad-sp-card.is-off .ad-sp-logo {
+  opacity: 0.5;
+}
+
+.ad-sp-url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Sales: clickable rows, details panel, phone list ---------- */
+
+.ad-count {
+  margin-left: 0.3rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-segmented-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ad-segmented-scroll button {
+  white-space: nowrap;
+}
+
+.ad-table-click tbody tr {
+  cursor: pointer;
+}
+
+.ad-table-click tbody tr:hover {
+  background: rgb(255 255 255 / 0.035);
+}
+
+.ad-row-open {
+  display: block;
+  padding: 0;
+  color: var(--ad-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ad-row-open:focus-visible {
+  outline: 2px solid var(--ad-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ad-table td small.ad-email-muted {
+  color: var(--ad-muted);
+}
+
+.ad-table .ad-tg-pills + small {
+  margin-top: 0.3rem;
+}
+
+.ad-sales-list {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .ad-sales-table {
+    display: none;
+  }
+
+  .ad-sales-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ad-sales-list li {
+    border-bottom: 1px solid var(--ad-border);
+  }
+
+  .ad-sales-list li > button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    color: var(--ad-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ad-sales-list li > button:active {
+    background: rgb(255 255 255 / 0.04);
+  }
+
+  .ad-sales-list li.is-refunded {
+    opacity: 0.6;
+  }
+
+  .ad-sales-none {
+    padding: 1.5rem 1rem;
+  }
+}
+
+.ad-sales-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 13.5px;
+}
+
+.ad-detail-pills {
+  margin-bottom: 1rem;
+}
+
+.ad-pill-email-ok {
+  background: var(--ad-accent-soft);
+  color: var(--ad-accent);
+}
+
+.ad-pill-email-bad {
+  background: rgb(255 122 122 / 0.12);
+  color: var(--ad-red);
+}
+
+.ad-dialog-body .ad-alert {
+  margin-bottom: 1rem;
+}
+
+.ad-detail {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1.25rem;
+  border-top: 1px solid var(--ad-border);
+}
+
+.ad-detail > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--ad-border);
+}
+
+.ad-detail dt {
+  color: var(--ad-muted);
+}
+
+.ad-detail dd {
+  overflow-wrap: anywhere;
+}
+
+.ad-detail-total dd {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.ad-push-right {
+  margin-left: auto;
+}
+
+.ad-push-right .admin-btn-danger {
+  margin-left: 0;
+}
+
+.ad-small-note {
+  margin-top: 0.75rem;
+  font-size: 12.5px;
+}
+
+.admin-login-mark {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 0.9rem;
+  border-radius: 13px;
+  font-size: 19px;
+}
+
+.admin-login-sub {
+  color: var(--ad-muted);
+}
+
+@media (max-width: 900px) {
+  /* Phone tab bar: labels stay on one line and the row scrolls sideways. */
+  .ad-nav .ad-nav-item {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Sales: orders grouped by day ---------- */
+
+.ad-sales-table,
+.ad-sales-list {
+  display: none !important;
+}
+
+.ad-sl-day + .ad-sl-day {
+  border-top: 1px solid var(--ad-border);
+}
+
+.ad-sl-dayhead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1.25rem;
+  background: var(--ad-surface-2);
+  font-size: 12.5px;
+  color: var(--ad-muted);
+}
+
+.ad-sl-dayhead h3 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ad-text);
+}
+
+.ad-sl ul li + li {
+  border-top: 1px solid var(--ad-border);
+}
+
+.ad-sl-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.8rem 1.25rem;
+  color: var(--ad-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ad-sl-row:hover {
+  background: rgb(255 255 255 / 0.03);
+}
+
+.ad-sl-row:focus-visible {
+  outline: 2px solid var(--ad-accent);
+  outline-offset: -2px;
+}
+
+.ad-sl-row small {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ad-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-sl-who b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-sl-status small {
+  margin-top: 0.25rem;
+}
+
+small.ad-sl-email-bad {
+  color: var(--ad-red);
+}
+
+.ad-sl-amt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-sl-amt b {
+  font-weight: 650;
+}
+
+.ad-sl li.is-refunded .ad-sl-row {
+  opacity: 0.55;
+}
+
+.ad-sl li.is-refunded .ad-sl-amt b {
+  text-decoration: line-through;
+}
+
+@media (max-width: 760px) {
+  .ad-sl-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    padding: 0.8rem 1rem;
+  }
+
+  .ad-sl-row .ad-avatar {
+    grid-row: span 2;
+  }
+
+  .ad-sl-what {
+    grid-column: 2;
+  }
+
+  .ad-sl-status {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .ad-sl-amt {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ad-sl-who small {
+    display: none;
+  }
+
+  .ad-sl-dayhead {
+    padding: 0.6rem 1rem;
+  }
+}

@@ -1,8 +1,17 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { formatLagos, formatNaira, MAX_PER_ORDER, tierStatus, type PublicTier } from "@/lib/ticket-types";
-import { startCheckout, type CheckoutState } from "./actions";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import {
+  discountFor,
+  formatLagos,
+  formatNaira,
+  groupLabel,
+  maxPerOrder,
+  ticketCount,
+  tierStatus,
+  type PublicTier,
+} from "@/lib/ticket-types";
+import { checkDiscountCode, startCheckout, type CheckoutState } from "./actions";
 
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
@@ -38,8 +47,38 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
   // Until the buyer picks, default to the first tier that's on sale.
   const tierId = picked || (now === null ? "" : (tiers.find(buyable)?.id ?? ""));
   const tier = tiers.find((t) => t.id === tierId);
-  const max = tier ? Math.min(MAX_PER_ORDER, tier.remaining ?? MAX_PER_ORDER) : MAX_PER_ORDER;
-  const total = tier ? tier.priceNaira * qty : 0;
+  const limit = (t: PublicTier) => Math.min(maxPerOrder(t.groupSize), t.remaining ?? Infinity);
+  const max = tier ? limit(tier) : 1;
+  const subtotal = tier ? tier.priceNaira * qty : 0;
+
+  // Discount code: checked with the server for a preview; the order itself is priced by the database.
+  const emailRef = useRef<HTMLInputElement>(null);
+  const [codeOpen, setCodeOpen] = useState(Boolean(v?.discountCode));
+  const [codeText, setCodeText] = useState(v?.discountCode ?? "");
+  const [applied, setApplied] = useState<{ code: string; percentOff: number; tierId: string } | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [checking, startChecking] = useTransition();
+  const shownCodeError = codeError ?? errors.discountCode ?? null;
+  // A code checked against a different ticket might not apply to this one.
+  const discountApplies = Boolean(applied && tier && applied.tierId === tier.id);
+  const discount = discountApplies && applied ? discountFor(subtotal, applied.percentOff) : 0;
+  const total = subtotal - discount;
+
+  function applyCode(forTierId = tierId) {
+    const code = codeText.trim();
+    if (!code || !forTierId) return;
+    startChecking(async () => {
+      const result = await checkDiscountCode(code, forTierId, emailRef.current?.value ?? "");
+      if (result.ok) {
+        setApplied({ code: result.code, percentOff: result.percentOff, tierId: forTierId });
+        setCodeText(result.code);
+        setCodeError(null);
+      } else {
+        setApplied(null);
+        setCodeError(result.error);
+      }
+    });
+  }
 
   const anyOnSale = tiers.some(buyable);
   const nextOpen = tiers
@@ -65,11 +104,18 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
                 disabled={disabled}
                 onChange={() => {
                   setTierId(t.id);
-                  setQty((q) => Math.min(q, Math.max(1, Math.min(MAX_PER_ORDER, t.remaining ?? MAX_PER_ORDER))));
+                  setQty((q) => Math.min(q, Math.max(1, limit(t))));
+                  // Re-check an applied code against the new ticket (it may be limited to certain tickets).
+                  if (applied) applyCode(t.id);
                 }}
               />
               <span className="tk-tier-body">
-                <span className="tk-tier-name">{t.name}</span>
+                <span className="tk-tier-name">
+                  {t.name}
+                  {t.groupSize > 1 && !t.name.toLowerCase().includes("group") && (
+                    <span className="tk-tier-group">{groupLabel(t.groupSize)}</span>
+                  )}
+                </span>
                 {t.description && <span className="tk-tier-perk">{t.description}</span>}
                 <span className="tk-tier-state">
                   {soldOut
@@ -85,7 +131,12 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
                           : ""}
                 </span>
               </span>
-              <span className="tk-tier-price">{formatNaira(t.priceNaira)}</span>
+              <span className="tk-tier-price">
+                {formatNaira(t.priceNaira)}
+                {t.groupSize > 1 && t.priceNaira > 0 && (
+                  <small>{formatNaira(Math.round(t.priceNaira / t.groupSize))} each</small>
+                )}
+              </span>
             </label>
           );
         })}
@@ -99,7 +150,10 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
       )}
 
       <div className="tk-qty">
-        <span>How many</span>
+        <span>
+          {tier && tier.groupSize > 1 ? "How many groups" : "How many"}
+          {tier && tier.groupSize > 1 && <em className="tk-qty-people">{ticketCount(qty * tier.groupSize)}</em>}
+        </span>
         <div className="tk-stepper">
           <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="One fewer">
             −
@@ -121,9 +175,57 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
         </label>
         <label className="tk-field">
           <span>Email</span>
-          <input name="buyerEmail" type="email" defaultValue={v?.buyerEmail} autoComplete="email" required />
+          <input ref={emailRef} name="buyerEmail" type="email" defaultValue={v?.buyerEmail} autoComplete="email" required />
           {errors.buyerEmail && <small className="tk-error">{errors.buyerEmail}</small>}
         </label>
+      </div>
+
+      <div className="tk-discount">
+        {codeOpen ? (
+          <div className="tk-field">
+            <span>Discount code</span>
+            <div className="tk-code-row">
+              <input
+                name="discountCode"
+                value={codeText}
+                onChange={(e) => {
+                  setCodeText(e.target.value.toUpperCase());
+                  setApplied(null);
+                  setCodeError(null);
+                }}
+                onKeyDown={(e) => {
+                  // Enter applies the code instead of submitting the whole order.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyCode();
+                  }
+                }}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={24}
+                placeholder="e.g. BELLS20"
+                aria-invalid={shownCodeError ? true : undefined}
+              />
+              <button type="button" className="tk-code-apply" onClick={() => applyCode()} disabled={checking || !codeText.trim() || !tier}>
+                {checking ? "Checking…" : discountApplies ? "Applied" : "Apply"}
+              </button>
+            </div>
+            {shownCodeError ? (
+              <small className="tk-error" role="alert">
+                {shownCodeError}
+              </small>
+            ) : discountApplies && applied ? (
+              <small className="tk-code-ok">
+                {applied.code}: {applied.percentOff}% off
+              </small>
+            ) : null}
+          </div>
+        ) : (
+          <button type="button" className="tk-code-toggle" onClick={() => setCodeOpen(true)}>
+            Have a discount code?
+          </button>
+        )}
       </div>
 
       {errors.form && (
@@ -134,15 +236,30 @@ export function TicketCheckout({ tiers, paymentsOpen }: { tiers: PublicTier[]; p
 
       <div className="tk-pay">
         <div>
-          <span>Total</span>
+          {discount > 0 && (
+            <s className="tk-was" aria-label={`Was ${formatNaira(subtotal)}`}>
+              {formatNaira(subtotal)}
+            </s>
+          )}
+          <span>{discount > 0 ? `Total, ${formatNaira(discount)} off` : "Total"}</span>
           <b>{tier ? formatNaira(total).replace("Free", "₦0") : "—"}</b>
         </div>
-        <button className="switch" disabled={pending || !tier || !buyable(tier) || !paymentsOpen}>
-          {pending ? "Starting payment…" : paymentsOpen ? "Pay securely" : "Payments open soon"}
+        <button className="switch" disabled={pending || checking || !tier || !buyable(tier) || !paymentsOpen}>
+          {pending
+            ? total === 0 && tier
+              ? "Confirming…"
+              : "Starting payment…"
+            : !paymentsOpen
+              ? "Payments open soon"
+              : total === 0 && tier
+                ? "Get my tickets"
+                : "Pay securely"}
         </button>
       </div>
       <p className="tk-fine">
-        You&apos;ll pay on Bachs&apos; secure checkout. Your tickets are held for 30 minutes while you pay.
+        {total === 0 && tier
+          ? "Nothing to pay: your tickets are emailed as soon as you confirm."
+          : "You'll pay on Bachs' secure checkout. Your tickets are held for 30 minutes while you pay."}
       </p>
     </form>
   );

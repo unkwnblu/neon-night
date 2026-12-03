@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EVENT, eventWhen } from "@/lib/event";
 import { supabase } from "@/lib/supabase";
-import { formatNaira } from "@/lib/ticket-types";
+import { formatNaira, ticketCount } from "@/lib/ticket-types";
 import { AutoRefresh } from "./AutoRefresh";
 
 // Bachs sends buyers back to /tickets/success/<our order id>. (It also appends ?checkout_id=, but that's
@@ -31,30 +31,39 @@ async function OrderStatus({ params }: { params: Promise<{ order: string }> }) {
 
   const { data: sale } = await supabase()
     .from("ticket_sales")
-    .select("buyer_name, buyer_email, quantity, total_naira, status, ticket_tiers(name)")
+    .select("buyer_name, buyer_email, quantity, group_size, discount_code, total_naira, status, ticket_tiers(name)")
     .eq("id", order)
     .eq("source", "online")
     .maybeSingle<{
       buyer_name: string;
       buyer_email: string;
       quantity: number;
+      group_size: number;
+      discount_code: string | null;
       total_naira: number;
       status: string;
       ticket_tiers: { name: string } | null;
     }>();
   if (!sale) return <Missing />;
 
-  const what = `${sale.quantity} × ${sale.ticket_tiers?.name ?? "ticket"} · ${formatNaira(sale.total_naira)}`;
+  const people = sale.quantity * sale.group_size;
+  const what = [
+    `${sale.quantity} × ${sale.ticket_tiers?.name ?? "ticket"}${sale.group_size > 1 ? ` (${ticketCount(people)})` : ""}`,
+    sale.total_naira === 0 ? "Free" : formatNaira(sale.total_naira),
+    sale.discount_code ? `code ${sale.discount_code}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const first = sale.buyer_name.split(/\s+/)[0];
 
   if (sale.status === "paid") {
     return (
       <section className="tk-card">
-        <p className="tk-kicker">Payment received</p>
+        <p className="tk-kicker">{sale.total_naira === 0 ? "Order confirmed" : "Payment received"}</p>
         <h1>You&apos;re in, {first}!</h1>
         <p className="tk-what">{what}</p>
         <p className="tk-note">
-          We&apos;ve emailed your receipt and your tickets (with QR codes for the door) to{" "}
+          We&apos;ve emailed your receipt and your {people === 1 ? "ticket" : `${people} tickets`} (with QR codes for the door) to{" "}
           <b>{maskEmail(sale.buyer_email)}</b>.
         </p>
         <SpamTip />

@@ -1,0 +1,24 @@
+/* Discount codes page. Kept in its own file, next to the page that uses it. */
+
+fieldset.admin-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-tier-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  padding: 0.35rem 0 0.15rem;
+}
+
+.ad-code-name {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+h3.ad-code-name {
+  font-size: 17px;
+}

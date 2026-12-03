@@ -16,9 +16,10 @@ type Row = {
   sales_end: string | null;
   sort_order: number;
   is_hidden: boolean;
+  group_size: number;
 };
 
-const COLUMNS = "id, name, description, price_naira, quantity, sales_start, sales_end, sort_order, is_hidden";
+const COLUMNS = "id, name, description, price_naira, quantity, sales_start, sales_end, sort_order, is_hidden, group_size";
 
 const fromRow = (r: Row): TicketTier => ({
   id: r.id,
@@ -30,6 +31,7 @@ const fromRow = (r: Row): TicketTier => ({
   salesEnd: r.sales_end ? new Date(r.sales_end).toISOString() : null,
   sortOrder: r.sort_order,
   hidden: r.is_hidden,
+  groupSize: r.group_size,
 });
 
 const toRow = (t: TierInput) => ({
@@ -41,6 +43,7 @@ const toRow = (t: TierInput) => ({
   sales_end: t.salesEnd,
   sort_order: t.sortOrder,
   is_hidden: t.hidden,
+  group_size: t.groupSize,
   updated_at: new Date().toISOString(),
 });
 
@@ -91,6 +94,7 @@ export async function getPublicTiers(): Promise<PublicTier[]> {
       quantity: t.quantity,
       salesStart: t.salesStart,
       salesEnd: t.salesEnd,
+      groupSize: t.groupSize,
       remaining: ticketsLeft(t.quantity, sold.get(t.id) ?? 0),
     };
   });

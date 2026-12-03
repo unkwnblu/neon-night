@@ -1,6 +1,6 @@
 import "server-only";
 import { EVENT, eventWhen } from "./event";
-import { formatLagos, formatNaira, PAYMENT_METHODS, type PaymentMethod } from "./ticket-types";
+import { formatLagos, formatNaira, PAYMENT_METHODS, ticketCount, type PaymentMethod } from "./ticket-types";
 
 // Email HTML has to survive Gmail, Outlook and Apple Mail: tables, inline styles, web-safe fonts.
 
@@ -10,8 +10,13 @@ export type OrderForEmail = {
   buyerEmail: string;
   tierName: string;
   tierDescription: string | null;
+  /** Tickets bought; for a group tier, the number of groups. */
   quantity: number;
+  groupSize: number;
   unitPriceNaira: number;
+  discountNaira: number;
+  discountCode: string | null;
+  discountPercent: number | null;
   totalNaira: number;
   paymentMethod: PaymentMethod;
   checkoutId: string | null;
@@ -33,6 +38,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const orderNumber = (id: string) => id.slice(0, 8).toUpperCase();
 const firstName = (name: string) => name.split(/\s+/)[0];
 const naira = (n: number) => (n === 0 ? "₦0" : formatNaira(n));
+
+/** "2 × Group of 5 (10 tickets)" or "3 × Regular". */
+const lineLabel = (o: OrderForEmail) =>
+  `${o.quantity} × ${o.tierName}${o.groupSize > 1 ? ` (${ticketCount(o.quantity * o.groupSize)})` : ""}`;
+const discountLabel = (o: OrderForEmail) => `Discount${o.discountCode ? ` (${o.discountCode}, ${o.discountPercent}% off)` : ""}`;
+const paidLabel = (o: OrderForEmail) => (o.totalNaira === 0 ? "Total" : "Total paid");
 
 function whenWhere() {
   const when = eventWhen() ?? "Date to be announced";
@@ -76,19 +87,25 @@ function row(label: string, value: string, strong = false) {
 
 export function receiptEmail(o: OrderForEmail) {
   const { when, where } = whenWhere();
-  const paidWith = o.paymentMethod === "online" ? "Online payment (Bachs)" : PAYMENT_METHODS[o.paymentMethod];
+  const paidWith =
+    o.totalNaira === 0
+      ? "Nothing to pay"
+      : o.paymentMethod === "online"
+        ? "Online payment (Bachs)"
+        : PAYMENT_METHODS[o.paymentMethod];
   const subject = `Your receipt for ${EVENT.name} · ${naira(o.totalNaira)}`;
 
   const html = shell(
-    `Payment received: ${o.quantity} × ${o.tierName}, ${naira(o.totalNaira)}.`,
+    `${o.totalNaira === 0 ? "Order confirmed" : "Payment received"}: ${lineLabel(o)}, ${naira(o.totalNaira)}.`,
     card(`
-  <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${C.neon};font-weight:bold;">Payment received</div>
+  <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${C.neon};font-weight:bold;">${o.totalNaira === 0 ? "Order confirmed" : "Payment received"}</div>
   <div style="font-size:24px;font-weight:bold;margin:6px 0 4px;">Thanks, ${esc(firstName(o.buyerName))}!</div>
   <div style="font-size:14px;line-height:1.6;color:${C.muted};">This is your receipt. Your tickets are in a separate email with QR codes for the door.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:1px solid ${C.border};">
-    ${row(`${o.quantity} × ${esc(o.tierName)}${o.tierDescription ? `<br><span style="color:${C.neon};font-size:12px;">${esc(o.tierDescription)}</span>` : ""}`, naira(o.unitPriceNaira * o.quantity))}
+    ${row(`${esc(lineLabel(o))}${o.tierDescription ? `<br><span style="color:${C.neon};font-size:12px;">${esc(o.tierDescription)}</span>` : ""}`, naira(o.unitPriceNaira * o.quantity))}
+    ${o.discountNaira ? row(esc(discountLabel(o)), `−${naira(o.discountNaira)}`) : ""}
     <tr><td colspan="2" style="border-top:1px solid ${C.border};font-size:0;line-height:0;">&nbsp;</td></tr>
-    ${row("Total paid", naira(o.totalNaira), true)}
+    ${row(paidLabel(o), naira(o.totalNaira), true)}
   </table>`) +
       card(`
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -102,12 +119,13 @@ export function receiptEmail(o: OrderForEmail) {
   );
 
   const text = [
-    `${EVENT.name}: payment received`,
+    `${EVENT.name}: ${o.totalNaira === 0 ? "order confirmed" : "payment received"}`,
     ``,
     `Thanks, ${firstName(o.buyerName)}! This is your receipt. Your tickets come in a separate email.`,
     ``,
-    `${o.quantity} x ${o.tierName}${o.tierDescription ? ` (${o.tierDescription})` : ""}: ${naira(o.unitPriceNaira * o.quantity)}`,
-    `Total paid: ${naira(o.totalNaira)}`,
+    `${lineLabel(o).replace("×", "x")}${o.tierDescription ? ` (${o.tierDescription})` : ""}: ${naira(o.unitPriceNaira * o.quantity)}`,
+    o.discountNaira ? `${discountLabel(o)}: -${naira(o.discountNaira)}` : null,
+    `${paidLabel(o)}: ${naira(o.totalNaira)}`,
     ``,
     `Order: #${orderNumber(o.id)}`,
     `Paid: ${formatLagos(o.paidAt)}`,

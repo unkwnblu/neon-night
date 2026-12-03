@@ -6,6 +6,7 @@ import { fulfilSale } from "@/lib/fulfil";
 import { redirect } from "next/navigation";
 import { endAdminSession, isAdminConfigured, requireAdmin, requireOwner, roleForPassword, startSession } from "@/lib/admin-auth";
 import { recordSale, refundSale, setPublicity } from "@/lib/sales";
+import { createSponsor, deleteSponsor, SPONSORS_TAG, updateSponsor } from "@/lib/sponsors";
 import { parseSaleForm, parseTierForm, type FieldErrors, type SaleErrors } from "@/lib/ticket-types";
 import { createTier, deleteTier, TIERS_TAG, updateTier } from "@/lib/tickets";
 
@@ -117,5 +118,46 @@ export async function setPublicityAction(form: FormData) {
   const on = form.get("on") === "1";
   const note = String(form.get("note") ?? "").trim().slice(0, 200) || null;
   await setPublicity(id, on, note);
+  refresh();
+}
+
+// ---------- Sponsors ----------
+
+export type SponsorFormState = { error?: string; saved?: number; values?: Record<string, string> };
+
+export async function saveSponsorAction(_prev: SponsorFormState, form: FormData): Promise<SponsorFormState> {
+  await requireAdmin();
+  const values = { name: String(form.get("name") ?? ""), url: String(form.get("url") ?? ""), sortOrder: String(form.get("sortOrder") ?? "0"), hidden: form.get("hidden") === "on" ? "on" : "" };
+  const id = String(form.get("id") ?? "");
+  const name = values.name.trim();
+  let url = values.url.trim();
+  if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+  const sortOrder = Number.parseInt(values.sortOrder, 10);
+  const file = form.get("logo");
+  const logo = file instanceof File && file.size > 0 ? file : null;
+
+  if (!name) return { error: "Enter the sponsor's name.", values };
+  if (name.length > 80) return { error: "Keep the name under 80 characters.", values };
+  if (url && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(url)) return { error: "That website link doesn't look right.", values };
+  if (!id && !logo) return { error: "Choose a logo to upload.", values };
+
+  const input = { name, url: url || null, sortOrder: Number.isNaN(sortOrder) ? 0 : sortOrder, hidden: values.hidden === "on" };
+  try {
+    if (id) await updateSponsor(id, input, logo);
+    else await createSponsor(input, logo!);
+  } catch (e) {
+    return { error: (e as Error).message, values };
+  }
+  updateTag(SPONSORS_TAG);
+  refresh();
+  return { saved: Date.now() };
+}
+
+export async function removeSponsorAction(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get("id") ?? "");
+  if (!id) return;
+  await deleteSponsor(id);
+  updateTag(SPONSORS_TAG);
   refresh();
 }

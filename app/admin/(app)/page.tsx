@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { EVENT, eventStartIso, eventWhen } from "@/lib/event";
 import { getDashboard } from "@/lib/sales";
 import { formatLagos, formatNaira, PAYMENT_METHODS } from "@/lib/ticket-types";
 import { DailyChart } from "../ui/DailyChart";
-import { IconBox, IconTicket, IconUsers, IconWallet } from "../ui/Icons";
+import { IconBox, IconCalendar, IconTicket, IconUsers, IconWallet } from "../ui/Icons";
 import { LaunchCountdown } from "../ui/LaunchCountdown";
 import { Card, PageHeader, PageSkeleton } from "../ui/PageHeader";
 import { RecordSale } from "../ui/RecordSale";
@@ -24,7 +25,7 @@ async function Overview() {
   if (notice) return notice;
 
   const owner = await viewerIsOwner();
-  const { tiers, sales, totals, byMethod, daily } = await getDashboard({ owner });
+  const { tiers, sales, totals, byMethod, daily, loadedAt: now } = await getDashboard({ owner });
   const visible = tiers.filter((t) => !t.hidden);
   const firstDrop = visible.map((t) => t.salesStart).sort()[0];
   // With an unlimited tier there's no overall cap, so the bar shows each tier's share of sales instead.
@@ -34,13 +35,20 @@ async function Overview() {
   const recent = sales.slice(0, 6);
   const avgOrder = totals.orders ? Math.round(totals.revenue / totals.orders) : 0;
   const methodTotal = byMethod.reduce((n, m) => n + m.revenue, 0);
+  // Once tickets are on sale, the banner counts down to the night itself.
+  const salesOpen = Boolean(firstDrop) && Date.parse(firstDrop!) <= now;
+  const eventStart = eventStartIso();
+  // Last 7 days against the 7 before, from the daily series (which ends today).
+  const sum = (pts: typeof daily) => pts.reduce((a, p) => ({ tickets: a.tickets + p.tickets, revenue: a.revenue + p.revenue }), { tickets: 0, revenue: 0 });
+  const week = sum(daily.slice(-7));
+  const prevWeek = sum(daily.slice(-14, -7));
 
   return (
     <>
       <PageHeader
         title="Overview"
         subtitle="Ticket sales for Neon Night at a glance."
-        action={<RecordSale tiers={tiers.map(({ id, name, priceNaira, remaining, hidden }) => ({ id, name, priceNaira, remaining, hidden }))} />}
+        action={<RecordSale tiers={tiers.map(({ id, name, priceNaira, remaining, hidden, groupSize }) => ({ id, name, priceNaira, remaining, hidden, groupSize }))} />}
       />
 
       {totals.oversold > 0 && (
@@ -63,16 +71,28 @@ async function Overview() {
 
       <section className="ad-hero">
         <div className="ad-hero-status">
-          <span className="ad-eyebrow">{firstDrop ? "Tickets go live" : "Tickets"}</span>
-          {firstDrop ? (
+          {salesOpen && eventStart ? (
             <>
+              <span className="ad-eyebrow">{EVENT.name} · tickets on sale</span>
+              <LaunchCountdown to={eventStart} live={<span className="ad-live">● It&apos;s on tonight</span>} />
+              <p>
+                {eventWhen()}
+                {EVENT.venue && <> · {EVENT.venue}</>}
+              </p>
+            </>
+          ) : firstDrop ? (
+            <>
+              <span className="ad-eyebrow">Tickets go live</span>
               <LaunchCountdown to={firstDrop} live={<span className="ad-live">● Sales are open</span>} />
               <p>{formatLagos(firstDrop)}, Lagos time</p>
             </>
           ) : (
-            <p className="ad-hero-empty">
-              No visible tiers yet. <Link href="/admin/tiers">Add a tier</Link> to set when tickets go live.
-            </p>
+            <>
+              <span className="ad-eyebrow">Tickets</span>
+              <p className="ad-hero-empty">
+                No visible tiers yet. <Link href="/admin/tiers">Add a tier</Link> to set when tickets go live.
+              </p>
+            </>
           )}
         </div>
         <div className="ad-hero-progress">
@@ -94,7 +114,12 @@ async function Overview() {
           <div className="ad-stackbar" role="img" aria-label={cap === null ? `${totals.sold} tickets sold` : `${totals.sold} of ${cap} tickets sold`}>
             {tiers.map((t) =>
               t.sold ? (
-                <span key={t.id} style={{ width: `${(t.sold / barBase) * 100}%` }} title={`${t.name}: ${t.sold}`} />
+                // Counted in people, like the totals, so a Group of 5 takes five times the room.
+                <span
+                  key={t.id}
+                  style={{ width: `${((t.sold * t.groupSize) / barBase) * 100}%` }}
+                  title={`${t.name}: ${t.groupSize > 1 ? `${t.sold} groups, ${t.sold * t.groupSize} people` : t.sold}`}
+                />
               ) : null,
             )}
           </div>
@@ -104,12 +129,22 @@ async function Overview() {
       <div className="ad-kpis">
         <Kpi icon={<IconWallet />} label="Revenue" value={naira(totals.revenue)} note={totals.refunds ? `${totals.refunds} refunded` : "After refunds"} />
         <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`} />
-        <Kpi
-          icon={<IconBox />}
-          label="Tickets left"
-          value={totals.remaining === null ? "No limit" : totals.remaining.toLocaleString("en-NG")}
-          note={totals.held ? `${totals.held} held in checkout` : `across ${tiers.length} tier${tiers.length === 1 ? "" : "s"}`}
-        />
+        {totals.remaining === null ? (
+          // No overall cap, so "tickets left" says nothing; recent momentum is more useful.
+          <Kpi
+            icon={<IconCalendar />}
+            label="Last 7 days"
+            value={`${week.tickets.toLocaleString("en-NG")} sold`}
+            note={`${naira(week.revenue)} · ${prevWeek.tickets.toLocaleString("en-NG")} the week before`}
+          />
+        ) : (
+          <Kpi
+            icon={<IconBox />}
+            label="Tickets left"
+            value={totals.remaining.toLocaleString("en-NG")}
+            note={totals.held ? `${totals.held} held in checkout` : `across ${tiers.length} tier${tiers.length === 1 ? "" : "s"}`}
+          />
+        )}
         <Kpi
           icon={<IconUsers />}
           label="Orders"

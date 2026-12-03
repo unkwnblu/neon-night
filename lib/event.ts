@@ -20,11 +20,30 @@ export const EVENT = {
  * To reveal an artist, set `name` and put their photo in /public (e.g.
  * "/artists/name.jpg"), then set `image` to that path. A square photo works best.
  */
-export type Artist = { name: string | null; image: string | null };
+export type Artist = {
+  name: string | null;
+  image: string | null;
+  /**
+   * Optional song (in /public) that replaces the background beat while this artist's stop is on
+   * screen, with where in the song to start, in seconds.
+   */
+  track?: { src: string; startAt?: number };
+};
 
 export const ARTISTS: Artist[] = [
-  { name: null, image: null },
-  { name: null, image: null },
+  {
+    name: "Zen Universe",
+    image: "/artists/zen-universe.jpg",
+    // "4:44 Freestyle", from 0:49.
+    track: { src: "/audio/zen-4-44-freestyle.mp3", startAt: 49 },
+  },
+  // Mystery guest: silhouette from the "Special guest" poster, name kept secret.
+  {
+    name: "???",
+    image: "/artists/mystery-guest.jpg",
+    // Starts at the chorus (~0:42.5); half a second early so it lands as the fade-in finishes.
+    track: { src: "/audio/tap-am.mp3", startAt: 42 },
+  },
   { name: null, image: null },
   { name: null, image: null },
   { name: null, image: null },

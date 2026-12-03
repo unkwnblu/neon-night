@@ -353,3 +353,95 @@
 .tk-tip b {
   color: #ffd66b;
 }
+
+/* ---------- Group tickets and discount codes ---------- */
+
+.tk-tier-group {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgb(57 255 20 / 0.45);
+  border-radius: 999px;
+  font-family: var(--font-unbounded), sans-serif;
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: var(--neon);
+}
+
+.tk-tier-price small {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-geist-sans), sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-align: right;
+  color: var(--muted);
+}
+
+.tk-qty-people {
+  margin-left: 0.6rem;
+  font-style: normal;
+  color: var(--neon);
+}
+
+.tk-code-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--neon);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.tk-code-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tk-code-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: Menlo, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tk-code-row input[aria-invalid] {
+  border-color: #ff6b6b;
+}
+
+.tk-code-apply {
+  flex: none;
+  height: 50px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--neon);
+  background: rgb(57 255 20 / 0.1);
+  color: var(--paper);
+  font-family: var(--font-unbounded), sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tk-code-apply:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tk-code-ok {
+  margin-top: 0.35rem;
+  color: var(--neon);
+}
+
+.tk-was {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

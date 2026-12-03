@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { armAudio, setMuted, setOpenness, startAudio, stopAudio } from "@/lib/audio";
+import { armAudio, playTrack, preloadTrack, setMuted, setOpenness, startAudio, stopAudio, stopTrack } from "@/lib/audio";
 import { ARTISTS, BEAT_COUNT, DJS, EVENT, eventDay, eventStartIso, eventTime, type Artist } from "@/lib/event";
-import { formatLagos, formatNaira, tierStatus, type PublicTier } from "@/lib/ticket-types";
+import type { PublicSponsor } from "@/lib/sponsor-types";
+import { formatLagos, type PublicTier } from "@/lib/ticket-types";
 import { stage } from "@/lib/stage";
 
 // WebGL cannot render on the server, so the scene loads in the browser only.
@@ -62,6 +63,32 @@ function DjCard({ dj, index, show }: { dj: Artist; index: number; show: boolean 
       <p className="eyebrow">DJ {String(index + 1).padStart(2, "0")}</p>
       <p className="dj-name">{dj.name ?? "To be announced"}</p>
     </li>
+  );
+}
+
+/** "Sponsored by" logos, managed in /admin/sponsors. */
+function Sponsors({ sponsors }: { sponsors: PublicSponsor[] }) {
+  return (
+    <section className="sponsors" aria-label="Sponsors">
+      <p className="sponsors-label">Sponsored by</p>
+      <ul>
+        {sponsors.map((s) => {
+          // eslint-disable-next-line @next/next/no-img-element
+          const logo = <img src={s.logoUrl} alt={s.name} loading="lazy" />;
+          return (
+            <li key={s.id}>
+              {s.url ? (
+                <a href={s.url} target="_blank" rel="noreferrer sponsored" title={s.name}>
+                  {logo}
+                </a>
+              ) : (
+                <span title={s.name}>{logo}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -132,53 +159,7 @@ function Countdown({ to, label, done }: { to: string; label: string; done?: Reac
   );
 }
 
-/** Current time, ticking every few seconds once mounted (null on the server, to avoid hydration mismatches). */
-function useNow(everyMs = 5000) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, everyMs);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [everyMs]);
-  return now;
-}
-
-/** Ticket tiers and prices, as set in /admin. */
-function TierList({ tiers }: { tiers: PublicTier[] }) {
-  const now = useNow();
-  return (
-    <ul className="tiers" aria-label="Ticket prices">
-      {tiers.map((t) => {
-        const status = now === null ? null : tierStatus(t, now);
-        const soldOut = t.remaining === 0;
-        return (
-          <li key={t.id} className={status === "ended" || soldOut ? "tier-ended" : undefined}>
-            <span className="tier-name">{t.name}</span>
-            <b className="tier-price">{formatNaira(t.priceNaira)}</b>
-            {t.description && <span className="tier-perk">{t.description}</span>}
-            <span className="tier-when">
-              {soldOut
-                ? "Sold out"
-                : status === "on-sale"
-                ? t.remaining !== null && t.remaining <= 5
-                  ? `Only ${t.remaining} left`
-                  : "On sale now"
-                : status === "ended"
-                  ? "Sales closed"
-                  : `From ${formatLagos(t.salesStart)}`}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
+export default function Experience({ tiers = [], sponsors = [] }: { tiers?: PublicTier[]; sponsors?: PublicSponsor[] }) {
   // The earliest visible tier from /admin decides when tickets drop; lib/event.ts is the fallback.
   const ticketsDrop = tiers.length ? tiers.map((t) => t.salesStart).sort()[0] : EVENT.ticketsDrop;
   const eventStart = eventStartIso();
@@ -186,6 +167,8 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
   const ticketsLink = EVENT.ticketsUrl ?? (tiers.length ? "/tickets" : null);
   const [entered, setEntered] = useState(false);
   const [beat, setBeat] = useState(0);
+  // Index of the artist whose stop the camera is right at (not just nearest), for their song.
+  const [atArtist, setAtArtist] = useState<number | null>(null);
   const [sound, setSound] = useState(true);
   const [copied, setCopied] = useState(false);
   // The 3D scene is the heaviest thing on the page and the gate is dark anyway,
@@ -207,6 +190,20 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
   useEffect(() => {
     if (!entered) stopAudio();
   }, [entered]);
+
+  // An artist with their own song swaps it in for the beat while their stop is on screen.
+  useEffect(() => {
+    if (!entered) return;
+    ARTISTS.forEach((a) => a.track && preloadTrack(a.track.src));
+  }, [entered]);
+  useEffect(() => {
+    if (!entered) return;
+    const track = atArtist === null ? undefined : ARTISTS[atArtist]?.track;
+    if (track) void playTrack(track.src, track.startAt ?? 0);
+    else stopTrack();
+  }, [entered, atArtist]);
+  // Leaving the page (e.g. to buy tickets) always ends an artist's song.
+  useEffect(() => () => stopTrack(), []);
   useEffect(() => {
     document.documentElement.style.overflow = entered ? "" : "hidden";
     return () => {
@@ -234,6 +231,10 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
       setOpenness((p * LAST_BEAT) / 2);
       if (bar.current) bar.current.style.transform = `scaleX(${p})`;
       setBeat(Math.round(p * LAST_BEAT));
+      // Within a third of a stop either side: arriving starts the song, starting to leave ends it.
+      const f = p * LAST_BEAT;
+      const nearest = Math.round(f);
+      setAtArtist(Math.abs(f - nearest) <= 0.3 && nearest >= 2 && nearest < 2 + ARTISTS.length ? nearest - 2 : null);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -384,7 +385,7 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
         </h2>
       </Beat>
 
-      <Beat active={beat === LAST_BEAT} className="items-center justify-end text-center">
+      <Beat active={beat === LAST_BEAT} className="landing-beat items-center justify-end text-center">
         <div className="landing">
           <p className="eyebrow">
             {EVENT.series} · {EVENT.name}
@@ -413,7 +414,6 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
           ) : (
             <p className="line">Date, venue and tickets drop soon.</p>
           )}
-          {tiers.length > 0 && <TierList tiers={tiers} />}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             {ticketsLink && (
               <a className="switch" href={ticketsLink}>
@@ -429,6 +429,7 @@ export default function Experience({ tiers = [] }: { tiers?: PublicTier[] }) {
               </a>
             )}
           </div>
+          {sponsors.length > 0 && <Sponsors sponsors={sponsors} />}
           <ul className="lineup" aria-label="Lineup">
             {ARTISTS.map((a, i) => (
               <li key={i}>

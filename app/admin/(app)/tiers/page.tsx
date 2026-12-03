@@ -1,10 +1,10 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { getDashboard } from "@/lib/sales";
-import { formatLagos, formatNaira, tierStatus } from "@/lib/ticket-types";
-import { TierEditor } from "../../TierEditor";
-import { IconPlus } from "../../ui/Icons";
+import { getDashboard, type TierStats } from "@/lib/sales";
+import { formatLagos, formatNaira, groupLabel, tierStatus } from "@/lib/ticket-types";
 import { PageHeader, PageSkeleton } from "../../ui/PageHeader";
 import { checkSetup, viewerIsOwner } from "../../ui/setup";
+import { TierDrawer } from "./TierDrawer";
 
 export const metadata = { title: "Tiers | Neon Night admin" };
 
@@ -16,67 +16,166 @@ export default function TiersPage() {
   );
 }
 
-const LABEL = { upcoming: "Upcoming", "on-sale": "On sale", ended: "Ended", soldout: "Sold out" } as const;
+type State = "on-sale" | "upcoming" | "soldout" | "off";
+
+/** Where a tier belongs on this page. Hidden and ended tiers are archived together. */
+function stateOf(t: TierStats, now: number): State {
+  if (t.hidden) return "off";
+  const status = tierStatus(t, now);
+  if (status === "ended") return "off";
+  if (t.remaining === 0) return "soldout";
+  return status;
+}
+
+const SECTIONS: { key: State; title: string; hint: string }[] = [
+  { key: "on-sale", title: "On sale", hint: "Buyers can get these now." },
+  { key: "upcoming", title: "Upcoming", hint: "Visible on the site, opening later." },
+  { key: "soldout", title: "Sold out", hint: "Every ticket has gone." },
+];
 
 async function Tiers() {
   const notice = await checkSetup();
   if (notice) return notice;
   const { tiers, loadedAt: now } = await getDashboard({ owner: await viewerIsOwner() });
+  const by = (k: State) => tiers.filter((t) => stateOf(t, now) === k);
+  const off = by("off");
+  const counts = SECTIONS.map((s) => [by(s.key).length, s.title.toLowerCase()] as const).filter(([n]) => n > 0);
+
   return (
     <>
-      <PageHeader title="Tiers" subtitle="Prices, how many are available and when each goes on sale." />
-      <div className="ad-tier-list">
-        {tiers.map((t) => {
-          const status = t.remaining === 0 ? "soldout" : tierStatus(t, now);
-          return (
-            <details key={t.id} className="ad-card ad-tier-card">
-              <summary>
-                <div className="ad-tier-card-main">
-                  <div className="ad-tier-top">
-                    <span className="ad-tier-name">{t.name}</span>
-                    <span className={`ad-pill ad-pill-${status}`}>{LABEL[status]}</span>
-                    {t.hidden && <span className="ad-pill">Hidden</span>}
-                  </div>
-                  <div className="ad-tier-sub">
-                    On sale {formatLagos(t.salesStart)}
-                    {t.salesEnd && <> – {formatLagos(t.salesEnd)}</>}
-                    {t.description && <> · {t.description}</>}
-                  </div>
-                </div>
-                <dl className="ad-tier-stats">
-                  <div>
-                    <dt>Price</dt>
-                    <dd>{formatNaira(t.priceNaira)}</dd>
-                  </div>
-                  <div>
-                    <dt>Sold</dt>
-                    <dd>{t.quantity === null ? t.sold : `${t.sold} / ${t.quantity}`}</dd>
-                  </div>
-                  <div>
-                    <dt>Left</dt>
-                    <dd>{t.remaining === null ? "No limit" : t.remaining}</dd>
-                  </div>
-                </dl>
-                <span className="ad-chevron" aria-hidden />
-              </summary>
-              <div className="ad-tier-edit">
-                <TierEditor tier={t} />
-              </div>
-            </details>
-          );
-        })}
-        <details className="ad-card ad-tier-card ad-tier-new" open={tiers.length === 0}>
-          <summary>
-            <span className="ad-tier-new-label">
-              <IconPlus />
-              New tier
-            </span>
+      <PageHeader
+        title="Tiers"
+        subtitle={
+          tiers.length
+            ? [...counts.map(([n, label]) => `${n} ${label}`), off.length ? `${off.length} ended or hidden` : null].filter(Boolean).join(" · ")
+            : "No ticket types yet."
+        }
+        action={
+          <div className="ad-head-actions">
+            <Link className="ad-btn ad-btn-quiet" href="/admin/discounts">
+              Discount codes
+            </Link>
+            <TierDrawer />
+          </div>
+        }
+      />
+
+      {tiers.length === 0 && (
+        <div className="ad-card ad-empty ad-empty-lg">
+          <p>No tiers yet</p>
+          <span>Create your first ticket type with “New tier”: price, how many, and when it goes on sale.</span>
+        </div>
+      )}
+
+      {SECTIONS.map((s) => {
+        const list = by(s.key);
+        if (list.length === 0) return null;
+        return (
+          <section key={s.key} className="ad-tg-section">
+            <header className="ad-tg-head">
+              <h2>
+                {s.title} <span>{list.length}</span>
+              </h2>
+              <p>{s.hint}</p>
+            </header>
+            <div className="ad-tg-grid">
+              {list.map((t) => (
+                <TierCard key={t.id} tier={t} state={s.key} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      {off.length > 0 && (
+        <details className="ad-tg-section ad-tg-archive">
+          <summary className="ad-tg-head">
+            <h2>
+              Ended &amp; hidden <span>{off.length}</span>
+            </h2>
+            <p>Not shown to buyers. Open to edit or bring one back.</p>
+            <span className="ad-chevron" aria-hidden />
           </summary>
-          <div className="ad-tier-edit">
-            <TierEditor />
+          <div className="ad-tg-grid">
+            {off.map((t) => (
+              <TierCard key={t.id} tier={t} state="off" now={now} />
+            ))}
           </div>
         </details>
-      </div>
+      )}
     </>
+  );
+}
+
+const PILL: Record<State, { cls: string; label: string }> = {
+  "on-sale": { cls: "ad-pill-on-sale", label: "On sale" },
+  upcoming: { cls: "ad-pill-upcoming", label: "Upcoming" },
+  soldout: { cls: "ad-pill-soldout", label: "Sold out" },
+  off: { cls: "", label: "" },
+};
+
+function TierCard({ tier: t, state, now }: { tier: TierStats; state: State; now?: number }) {
+  const group = groupLabel(t.groupSize);
+  const perPerson = t.groupSize > 1 ? Math.round(t.priceNaira / t.groupSize) : null;
+  const pct = t.quantity ? Math.min(100, (t.sold / t.quantity) * 100) : null;
+  const offLabel = t.hidden ? "Hidden" : now !== undefined && tierStatus(t, now) === "ended" ? "Ended" : "Off sale";
+
+  const salesWindow =
+    state === "upcoming"
+      ? `Opens ${formatLagos(t.salesStart)}`
+      : state === "off"
+        ? t.salesEnd
+          ? `Ran until ${formatLagos(t.salesEnd)}`
+          : `Opened ${formatLagos(t.salesStart)}`
+        : t.salesEnd
+          ? `Until ${formatLagos(t.salesEnd)}`
+          : "No end date";
+
+  return (
+    <article className={`ad-tg-card ${state === "off" ? "is-off" : ""}`}>
+      <div className="ad-tg-top">
+        <h3>{t.name}</h3>
+        <div className="ad-tg-pills">
+          {state === "off" ? <span className="ad-pill">{offLabel}</span> : <span className={`ad-pill ${PILL[state].cls}`}>{PILL[state].label}</span>}
+          {group && <span className="ad-pill ad-pill-group">{group}</span>}
+        </div>
+      </div>
+      {/* Always two lines tall, so prices line up across a row. */}
+      <p className="ad-tg-perk">{t.description ?? ""}</p>
+
+      <div className="ad-tg-price">
+        <b>{formatNaira(t.priceNaira)}</b>
+        <span>{perPerson ? `per group · ${formatNaira(perPerson)} each` : "per ticket"}</span>
+      </div>
+
+      <div className="ad-tg-sold">
+        {pct !== null ? (
+          <>
+            <div className="ad-meter" role="meter" aria-valuemin={0} aria-valuemax={t.quantity!} aria-valuenow={t.sold} aria-label={`${t.sold} of ${t.quantity} sold`}>
+              <span style={{ width: `${pct}%` }} />
+            </div>
+            <div className="ad-tg-sold-figs">
+              <span>
+                <b>{t.sold}</b> / {t.quantity} sold
+              </span>
+              <span>{t.remaining} left</span>
+            </div>
+          </>
+        ) : (
+          <div className="ad-tg-sold-figs">
+            <span>
+              <b>{t.sold}</b> sold
+            </span>
+            <span>No limit</span>
+          </div>
+        )}
+        {t.held > 0 && <small className="ad-tg-held">{t.held} held in checkout</small>}
+      </div>
+
+      <footer className="ad-tg-foot">
+        <span>{salesWindow}</span>
+        <TierDrawer tier={t} />
+      </footer>
+    </article>
   );
 }

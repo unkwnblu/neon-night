@@ -28,7 +28,7 @@ async function Ticket({ params }: { params: Promise<{ code: string }> }) {
 
   const { data: t } = await supabase()
     .from("tickets")
-    .select("code, holder_number, void, checked_in_at, ticket_tiers(name, description), ticket_sales(buyer_name, quantity, status)")
+    .select("code, holder_number, void, checked_in_at, ticket_tiers(name, description), ticket_sales(buyer_name, quantity, group_size, status)")
     .eq("code", code)
     .maybeSingle<{
       code: string;
@@ -36,7 +36,7 @@ async function Ticket({ params }: { params: Promise<{ code: string }> }) {
       void: boolean;
       checked_in_at: string | null;
       ticket_tiers: { name: string; description: string | null } | null;
-      ticket_sales: { buyer_name: string; quantity: number; status: string } | null;
+      ticket_sales: { buyer_name: string; quantity: number; group_size: number; status: string } | null;
     }>();
   if (!t) return <NotFound />;
 
@@ -49,7 +49,7 @@ async function Ticket({ params }: { params: Promise<{ code: string }> }) {
     <section className={`tk-card tk-ticket ${voided ? "is-void" : ""}`}>
       <p className="tk-kicker">
         {voided ? "Not valid" : t.checked_in_at ? "Already used" : "Admit one"} · Ticket {t.holder_number} of{" "}
-        {t.ticket_sales?.quantity ?? 1}
+        {(t.ticket_sales?.quantity ?? 1) * (t.ticket_sales?.group_size ?? 1)}
       </p>
       <h1>{t.ticket_tiers?.name ?? "Ticket"}</h1>
       {t.ticket_tiers?.description && <p className="tk-what">{t.ticket_tiers.description}</p>}

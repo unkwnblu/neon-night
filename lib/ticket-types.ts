@@ -14,6 +14,8 @@ export type TicketTier = {
   salesEnd: string | null;
   sortOrder: number;
   hidden: boolean;
+  /** People admitted per ticket: 1 for a single, 5 for "Group of 5". Price and quantity are per group. */
+  groupSize: number;
 };
 
 /** What the public page gets: hidden tiers are never sent, and only how many are left, not sales. */
@@ -48,6 +50,21 @@ export function isoToLagosLocal(iso: string | null): string {
   if (!iso) return "";
   return new Date(Date.parse(iso) + 60 * 60 * 1000).toISOString().slice(0, 16);
 }
+
+/** Most tickets one order can produce (also enforced by the database). */
+export const MAX_PEOPLE_PER_ORDER = 100;
+
+/** How many of this tier one online order can buy: 10, or fewer for big groups. */
+export const maxPerOrder = (groupSize: number) => Math.max(1, Math.min(MAX_PER_ORDER, Math.floor(MAX_PEOPLE_PER_ORDER / groupSize)));
+
+/** "Group of 5" for groups, null for single tickets. */
+export const groupLabel = (groupSize: number) => (groupSize > 1 ? `Group of ${groupSize}` : null);
+
+/** "1 ticket", "10 tickets". */
+export const ticketCount = (n: number) => `${n} ticket${n === 1 ? "" : "s"}`;
+
+/** A percentage off, rounded to the nearest naira; the database works it out the same way. */
+export const discountFor = (subtotal: number, percentOff: number) => Math.min(subtotal, Math.floor((subtotal * percentOff + 50) / 100));
 
 export function formatNaira(amount: number) {
   return amount === 0 ? "Free" : `₦${amount.toLocaleString("en-NG")}`;
@@ -87,6 +104,7 @@ export function parseTierForm(form: FormData): { input: TierInput; errors: null 
   const endText = String(form.get("salesEnd") ?? "");
   const salesEnd = endText ? lagosLocalToIso(endText) : null;
   const sortOrder = wholeNumber(form.get("sortOrder") || "0");
+  const groupSize = wholeNumber(form.get("groupSize") || "1");
 
   if (!name) errors.name = "Give the tier a name, e.g. Early Bird.";
   else if (name.length > 60) errors.name = "Keep the name under 60 characters.";
@@ -95,6 +113,8 @@ export function parseTierForm(form: FormData): { input: TierInput; errors: null 
   else if (priceNaira > 10_000_000) errors.priceNaira = "That price looks too high.";
   if (quantity !== null && (Number.isNaN(quantity) || quantity < 1))
     errors.quantity = "Enter how many tickets are available (at least 1), or tick Unlimited.";
+  if (Number.isNaN(groupSize) || groupSize < 1 || groupSize > 20)
+    errors.groupSize = "Enter how many people one ticket admits, from 1 to 20 (1 for a normal ticket).";
   if (!salesStart) errors.salesStart = "Pick the date and time this tier goes on sale.";
   if (endText && !salesEnd) errors.salesEnd = "That end time isn't valid.";
   else if (salesStart && salesEnd && Date.parse(salesEnd) <= Date.parse(salesStart))
@@ -111,6 +131,7 @@ export function parseTierForm(form: FormData): { input: TierInput; errors: null 
       salesEnd,
       sortOrder: Number.isNaN(sortOrder) ? 0 : sortOrder,
       hidden: form.get("hidden") === "on",
+      groupSize,
     },
     errors: null,
   };
@@ -135,8 +156,17 @@ export type Sale = {
   tierName: string;
   buyerName: string;
   buyerEmail: string;
+  /** Tickets bought; for a group tier, the number of groups. */
   quantity: number;
+  /** People per ticket at the time of sale, so people admitted = quantity × groupSize. */
+  groupSize: number;
   unitPriceNaira: number;
+  /** Naira taken off by a discount code (0 if none). */
+  discountNaira: number;
+  /** The code used, as typed into /admin, and its percentage. */
+  discountCode: string | null;
+  discountPercent: number | null;
+  /** What was charged: quantity × unit price − discount. */
   totalNaira: number;
   paymentMethod: PaymentMethod;
   note: string | null;
@@ -208,7 +238,7 @@ export function lagosDay(iso: string | number) {
 
 export const MAX_PER_ORDER = 10;
 
-export type CheckoutInput = { tierId: string; quantity: number; buyerName: string; buyerEmail: string };
+export type CheckoutInput = { tierId: string; quantity: number; buyerName: string; buyerEmail: string; discountCode: string };
 export type CheckoutErrors = Partial<Record<keyof CheckoutInput | "form", string>>;
 
 export function parseCheckoutForm(form: FormData): { input: CheckoutInput; errors: null } | { input: null; errors: CheckoutErrors } {
@@ -217,12 +247,20 @@ export function parseCheckoutForm(form: FormData): { input: CheckoutInput; error
   const quantity = wholeNumber(form.get("quantity"));
   const buyerName = String(form.get("buyerName") ?? "").trim();
   const buyerEmail = String(form.get("buyerEmail") ?? "").trim().toLowerCase();
+  const discountCode = normaliseDiscountCode(String(form.get("discountCode") ?? ""));
   if (!tierId) errors.tierId = "Pick a ticket.";
   if (Number.isNaN(quantity) || quantity < 1) errors.quantity = "Choose at least 1 ticket.";
   else if (quantity > MAX_PER_ORDER) errors.quantity = `You can buy up to ${MAX_PER_ORDER} tickets at once.`;
   if (!buyerName) errors.buyerName = "Enter your full name.";
   else if (buyerName.length > 100) errors.buyerName = "Keep your name under 100 characters.";
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(buyerEmail)) errors.buyerEmail = "Enter a valid email so we can send your ticket.";
+  if (discountCode && !DISCOUNT_CODE.test(discountCode)) errors.discountCode = "That code isn't valid.";
   if (Object.keys(errors).length) return { input: null, errors };
-  return { input: { tierId, quantity, buyerName, buyerEmail }, errors: null };
+  return { input: { tierId, quantity, buyerName, buyerEmail, discountCode }, errors: null };
 }
+
+// ---------- Discount codes ----------
+
+/** Letters, numbers, - and _, 3 to 24 long; stored upper-case (matches the database check). */
+export const DISCOUNT_CODE = /^[A-Z0-9][A-Z0-9_-]{2,23}$/;
+export const normaliseDiscountCode = (raw: string) => raw.trim().toUpperCase().replace(/\s+/g, "");

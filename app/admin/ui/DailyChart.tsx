@@ -42,7 +42,7 @@ export function DailyChart({ points }: { points: DayPoint[] }) {
               className="ad-chart-col"
               style={{ "--h": `${(p.tickets / max) * 100}%` } as React.CSSProperties}
               tabIndex={0}
-              aria-label={`${formatDay(p.day)}: ${p.tickets} ticket${p.tickets === 1 ? "" : "s"}, ${formatNaira(p.revenue)}`}
+              aria-label={`${formatDay(p.day)}: ${p.tickets} ticket${p.tickets === 1 ? "" : "s"}, ${p.revenue ? formatNaira(p.revenue) : "₦0"}`}
             >
               {p.tickets > 0 && <span className="ad-chart-bar" style={{ height: `${(p.tickets / max) * 100}%` }} />}
               <span className="ad-chart-tip" role="tooltip">

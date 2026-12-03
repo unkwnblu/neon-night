@@ -14,6 +14,8 @@ export function TierEditor({ tier }: { tier?: TicketTier }) {
   const val = (field: string, saved: string | number | undefined | null) => v?.[field] ?? (saved == null ? "" : String(saved));
   // A saved tier with no quantity is unlimited; a brand-new tier starts limited.
   const [unlimited, setUnlimited] = useState(v ? v.unlimited === "on" : tier ? tier.quantity === null : false);
+  const [groupText, setGroupText] = useState(val("groupSize", tier?.groupSize ?? 1));
+  const groupSize = /^\d+$/.test(groupText.trim()) ? Number(groupText.trim()) : 1;
 
   return (
     <form action={action} className="admin-form" noValidate>
@@ -21,10 +23,23 @@ export function TierEditor({ tier }: { tier?: TicketTier }) {
       <Field label="Name" error={errors.name} wide>
         <input name="name" defaultValue={val("name", tier?.name)} placeholder="Early Bird" maxLength={60} required />
       </Field>
-      <Field label="Price (₦)" error={errors.priceNaira}>
-        <input name="price" inputMode="numeric" defaultValue={val("price", tier?.priceNaira)} placeholder="5000" required />
+      <Field label={groupSize > 1 ? `Price for the group (₦)` : "Price (₦)"} error={errors.priceNaira}>
+        <input name="price" inputMode="numeric" defaultValue={val("price", tier?.priceNaira)} placeholder={groupSize > 1 ? "20000" : "5000"} required />
       </Field>
-      <Field label="Quantity" error={errors.quantity}>
+      <Field
+        label="People per ticket"
+        error={errors.groupSize}
+        hint={groupSize > 1 ? `A combo: one purchase admits ${groupSize} people, each with their own QR code.` : "1 for a normal ticket. 3 or 5 for a group combo."}
+      >
+        <input
+          name="groupSize"
+          inputMode="numeric"
+          value={groupText}
+          onChange={(e) => setGroupText(e.target.value)}
+          placeholder="1"
+        />
+      </Field>
+      <Field label={groupSize > 1 ? "How many groups" : "Quantity"} error={errors.quantity}>
         <div className="admin-qty">
           <input
             name="quantity"
@@ -85,11 +100,13 @@ export function TierEditor({ tier }: { tier?: TicketTier }) {
 function Field({
   label,
   error,
+  hint,
   wide,
   children,
 }: {
   label: string;
   error?: string;
+  hint?: string;
   wide?: boolean;
   children: React.ReactNode;
 }) {
@@ -97,7 +114,7 @@ function Field({
     <label className={`admin-field ${wide ? "admin-wide" : ""}`} data-invalid={error ? "" : undefined}>
       <span>{label}</span>
       {children}
-      {error && <small className="admin-error">{error}</small>}
+      {error ? <small className="admin-error">{error}</small> : hint ? <small className="admin-muted">{hint}</small> : null}
     </label>
   );
 }

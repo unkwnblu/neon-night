@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
+    // Sponsor logo uploads in the admin (logos are capped at 2MB; this leaves room for the form data around them).
+    serverActions: { bodySizeLimit: "3mb" },
     agentFeedback: true,
     // Puts the small stylesheet straight into the page, saving a round trip
     // before anything can be drawn.

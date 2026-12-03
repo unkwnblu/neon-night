@@ -5,7 +5,7 @@ import { formatNaira, MANUAL_METHODS, PAYMENT_METHODS } from "@/lib/ticket-types
 import { recordSaleAction, type SaleFormState } from "./actions";
 
 /** remaining is null for an unlimited tier. */
-type TierOption = { id: string; name: string; priceNaira: number; remaining: number | null; hidden: boolean };
+type TierOption = { id: string; name: string; priceNaira: number; remaining: number | null; hidden: boolean; groupSize: number };
 
 export type { TierOption };
 
@@ -56,7 +56,7 @@ function SaleFields({
           ))}
         </select>
       </Field>
-      <Field label="How many" error={errors.quantity}>
+      <Field label={tier && tier.groupSize > 1 ? `How many groups (${tier.groupSize} people each)` : "How many"} error={errors.quantity}>
         <input name="quantity" inputMode="numeric" defaultValue={v?.quantity ?? "1"} onChange={(e) => setQty(e.target.value)} required />
       </Field>
       <Field label="Buyer's name" error={errors.buyerName}>

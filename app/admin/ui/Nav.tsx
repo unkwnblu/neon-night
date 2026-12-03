@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconOverview, IconReceipt, IconScan, IconTicket, IconWallet } from "./Icons";
+import { IconOverview, IconPercent, IconReceipt, IconScan, IconStar, IconTicket, IconWallet } from "./Icons";
 
 const ITEMS = [
   { href: "/admin", label: "Overview", Icon: IconOverview },
   { href: "/admin/sales", label: "Sales", Icon: IconReceipt },
   { href: "/admin/tiers", label: "Tiers", Icon: IconTicket },
+  { href: "/admin/discounts", label: "Discount codes", Icon: IconPercent },
+  { href: "/admin/sponsors", label: "Sponsors", Icon: IconStar },
   { href: "/admin/scan", label: "Check-in", Icon: IconScan },
 ] as const;
 

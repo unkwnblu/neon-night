@@ -10,7 +10,11 @@ type SaleRow = {
   buyer_name: string;
   buyer_email: string;
   quantity: number;
+  group_size: number;
   unit_price_naira: number;
+  discount_naira: number;
+  discount_code: string | null;
+  discount_percent: number | null;
   total_naira: number;
   payment_method: PaymentMethod;
   note: string | null;
@@ -33,7 +37,11 @@ const fromRow = (r: SaleRow): Sale => ({
   buyerName: r.buyer_name,
   buyerEmail: r.buyer_email,
   quantity: r.quantity,
+  groupSize: r.group_size,
   unitPriceNaira: r.unit_price_naira,
+  discountNaira: r.discount_naira,
+  discountCode: r.discount_code,
+  discountPercent: r.discount_percent,
   totalNaira: r.total_naira,
   paymentMethod: r.payment_method,
   note: r.note,
@@ -77,13 +85,17 @@ export async function refundSale(id: string) {
   if (voidError) throw new Error(voidError.message);
 }
 
-/** remaining is null for an unlimited tier. */
+/**
+ * sold / held / remaining count tickets as the tier sells them, so for a group tier they're groups.
+ * remaining is null for an unlimited tier.
+ */
 export type TierStats = TicketTier & { sold: number; held: number; remaining: number | null; revenue: number };
 export type DayPoint = { day: string; tickets: number; revenue: number };
 
 export type Dashboard = {
   tiers: TierStats[];
   sales: Sale[];
+  /** sold / held / capacity / remaining here count people (a Group of 5 is 5), i.e. tickets issued. */
   totals: {
     revenue: number;
     sold: number;
@@ -117,7 +129,7 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
     supabase()
       .from("ticket_sales")
       .select(
-        "id, tier_id, buyer_name, buyer_email, quantity, unit_price_naira, total_naira, payment_method, note, status, source, oversold, hold_expires_at, created_at, tickets_sent_at, email_error, publicity, publicity_note, ticket_tiers(name)",
+        "id, tier_id, buyer_name, buyer_email, quantity, group_size, unit_price_naira, discount_naira, discount_code, discount_percent, total_naira, payment_method, note, status, source, oversold, hold_expires_at, created_at, tickets_sent_at, email_error, publicity, publicity_note, ticket_tiers(name)",
       )
       .order("created_at", { ascending: false })
       .limit(5000),
@@ -154,7 +166,7 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
   for (const s of paid) {
     const day = lagosDay(s.createdAt);
     const p = perDay.get(day) ?? { day, tickets: 0, revenue: 0 };
-    p.tickets += s.quantity;
+    p.tickets += s.quantity * s.groupSize;
     p.revenue += s.totalNaira;
     perDay.set(day, p);
   }
@@ -169,9 +181,12 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
     }
   }
 
-  const capacity = tierStats.some((t) => t.quantity === null) ? null : tierStats.reduce((n, t) => n + (t.quantity ?? 0), 0);
-  const sold = tierStats.reduce((n, t) => n + t.sold, 0);
-  const held = tierStats.reduce((n, t) => n + t.held, 0);
+  // Headline numbers count people, so a Group of 5 counts as 5. Sold uses each sale's own group size.
+  const capacity = tierStats.some((t) => t.quantity === null)
+    ? null
+    : tierStats.reduce((n, t) => n + (t.quantity ?? 0) * t.groupSize, 0);
+  const sold = allPaid.reduce((n, s) => n + s.quantity * s.groupSize, 0);
+  const held = tierStats.reduce((n, t) => n + t.held * t.groupSize, 0);
   const revenue = paid.reduce((n, s) => n + s.totalNaira, 0);
   const publicity = publicityPaid.reduce((n, s) => n + s.totalNaira, 0);
   return {
