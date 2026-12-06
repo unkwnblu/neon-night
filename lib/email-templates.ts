@@ -83,65 +83,34 @@ function row(label: string, value: string, strong = false) {
 </tr>`;
 }
 
-// ---------- Receipt ----------
+// ---------- Tickets (the only email an order gets) ----------
 
-export function receiptEmail(o: OrderForEmail) {
-  const { when, where } = whenWhere();
+/** What was bought and paid, so the tickets email doubles as the receipt. */
+function orderSummary(o: OrderForEmail) {
   const paidWith =
-    o.totalNaira === 0
-      ? "Nothing to pay"
-      : o.paymentMethod === "online"
-        ? "Online payment (Bachs)"
-        : PAYMENT_METHODS[o.paymentMethod];
-  const subject = `Your receipt for ${EVENT.name} · ${naira(o.totalNaira)}`;
-
-  const html = shell(
-    `${o.totalNaira === 0 ? "Order confirmed" : "Payment received"}: ${lineLabel(o)}, ${naira(o.totalNaira)}.`,
-    card(`
-  <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${C.neon};font-weight:bold;">${o.totalNaira === 0 ? "Order confirmed" : "Payment received"}</div>
-  <div style="font-size:24px;font-weight:bold;margin:6px 0 4px;">Thanks, ${esc(firstName(o.buyerName))}!</div>
-  <div style="font-size:14px;line-height:1.6;color:${C.muted};">This is your receipt. Your tickets are in a separate email with QR codes for the door.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:1px solid ${C.border};">
-    ${row(`${esc(lineLabel(o))}${o.tierDescription ? `<br><span style="color:${C.neon};font-size:12px;">${esc(o.tierDescription)}</span>` : ""}`, naira(o.unitPriceNaira * o.quantity))}
+    o.totalNaira === 0 ? "Nothing to pay" : o.paymentMethod === "online" ? "Online payment (Bachs)" : PAYMENT_METHODS[o.paymentMethod];
+  const html = card(`
+  <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${C.neon};font-weight:bold;">Your order</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;">
+    ${row(esc(lineLabel(o)), naira(o.unitPriceNaira * o.quantity))}
     ${o.discountNaira ? row(esc(discountLabel(o)), `−${naira(o.discountNaira)}`) : ""}
     <tr><td colspan="2" style="border-top:1px solid ${C.border};font-size:0;line-height:0;">&nbsp;</td></tr>
     ${row(paidLabel(o), naira(o.totalNaira), true)}
-  </table>`) +
-      card(`
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
     ${row("Order", `#${orderNumber(o.id)}`)}
-    ${row("Paid", esc(formatLagos(o.paidAt)))}
+    ${row(o.totalNaira === 0 ? "Confirmed" : "Paid", esc(formatLagos(o.paidAt)))}
     ${row("Paid with", esc(paidWith))}
     ${o.checkoutId ? row("Payment reference", `<span style="font-family:Menlo,Consolas,monospace;font-size:12px;">${esc(o.checkoutId)}</span>`) : ""}
-    ${row("Name", esc(o.buyerName))}
-    ${row("Event", `${esc(when)}<br>${esc(where)}`)}
-  </table>`),
-  );
-
+  </table>`);
   const text = [
-    `${EVENT.name}: ${o.totalNaira === 0 ? "order confirmed" : "payment received"}`,
-    ``,
-    `Thanks, ${firstName(o.buyerName)}! This is your receipt. Your tickets come in a separate email.`,
-    ``,
-    `${lineLabel(o).replace("×", "x")}${o.tierDescription ? ` (${o.tierDescription})` : ""}: ${naira(o.unitPriceNaira * o.quantity)}`,
+    `Your order #${orderNumber(o.id)}`,
+    `${lineLabel(o).replace("×", "x")}: ${naira(o.unitPriceNaira * o.quantity)}`,
     o.discountNaira ? `${discountLabel(o)}: -${naira(o.discountNaira)}` : null,
     `${paidLabel(o)}: ${naira(o.totalNaira)}`,
-    ``,
-    `Order: #${orderNumber(o.id)}`,
-    `Paid: ${formatLagos(o.paidAt)}`,
-    `Paid with: ${paidWith}`,
+    `${o.totalNaira === 0 ? "Confirmed" : "Paid"}: ${formatLagos(o.paidAt)} · ${paidWith}`,
     o.checkoutId ? `Payment reference: ${o.checkoutId}` : null,
-    `Event: ${when}, ${where}`,
-    ``,
-    EVENT.host,
-  ]
-    .filter((l) => l !== null)
-    .join("\n");
-
-  return { subject, html, text };
+  ].filter((l): l is string => l !== null);
+  return { html, text };
 }
-
-// ---------- Tickets ----------
 
 export function ticketsEmail(o: OrderForEmail, tickets: TicketForEmail[]) {
   const { when, where, tba } = whenWhere();
@@ -178,7 +147,7 @@ export function ticketsEmail(o: OrderForEmail, tickets: TicketForEmail[]) {
     Show ${many ? "each QR code" : "the QR code"} below at the door, from this email or a screenshot.
     ${many ? "Forward or screenshot a ticket for each person in your group; each code works once." : "It works once, so keep it to yourself."}
     ${tba ? `<br><br>The date and venue will be announced soon; we'll email you.` : ""}
-  </div>`) + ticketCards,
+  </div>`) + ticketCards + orderSummary(o).html,
   );
 
   const text = [
@@ -189,6 +158,8 @@ export function ticketsEmail(o: OrderForEmail, tickets: TicketForEmail[]) {
     ...tickets.map((t) => `Ticket ${t.holderNumber}: ${o.tierName}, code ${t.code}, ${t.url}`),
     ``,
     `${when}, ${where}`,
+    ``,
+    ...orderSummary(o).text,
     ``,
     EVENT.host,
   ].join("\n");

@@ -297,10 +297,10 @@ function SaleDetails({ s, onClose }: { s: Sale; onClose: () => void }) {
             <button
               className="ad-btn ad-btn-quiet"
               onClick={(e) => {
-                if (!confirm(`Send ${s.buyerName} their receipt and tickets again at ${s.buyerEmail}?`)) e.preventDefault();
+                if (!confirm(`Send ${s.buyerName} their tickets again at ${s.buyerEmail}? This uses one email from your Resend quota.`)) e.preventDefault();
               }}
             >
-              {s.emailed ? "Resend emails" : "Send emails"}
+              {s.emailed ? "Resend tickets" : "Send tickets"}
             </button>
           </form>
           <form action={refundSaleAction} className="ad-push-right">

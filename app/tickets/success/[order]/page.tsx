@@ -63,7 +63,7 @@ async function OrderStatus({ params }: { params: Promise<{ order: string }> }) {
         <h1>You&apos;re in, {first}!</h1>
         <p className="tk-what">{what}</p>
         <p className="tk-note">
-          We&apos;ve emailed your receipt and your {people === 1 ? "ticket" : `${people} tickets`} (with QR codes for the door) to{" "}
+          We&apos;ve emailed your {people === 1 ? "ticket" : `${people} tickets`} (with QR codes for the door, and your order details) to{" "}
           <b>{maskEmail(sale.buyer_email)}</b>.
         </p>
         <SpamTip />
@@ -79,7 +79,7 @@ async function OrderStatus({ params }: { params: Promise<{ order: string }> }) {
         <p className="tk-what">{what}</p>
         <p className="tk-note">
           This usually takes a few seconds; bank transfers can take a few minutes. You can keep this page open,
-          we&apos;ll update it, and your receipt and tickets will go to <b>{maskEmail(sale.buyer_email)}</b>.
+          we&apos;ll update it, and your tickets will go to <b>{maskEmail(sale.buyer_email)}</b>.
         </p>
         <SpamTip />
         <AutoRefresh />
@@ -103,7 +103,7 @@ function Missing() {
     <section className="tk-card">
       <h1>We couldn&apos;t find that order</h1>
       <p className="tk-note">
-        If you&apos;ve paid, your receipt email is your proof of purchase. Or <Link href="/tickets">get tickets</Link>.
+        If you&apos;ve paid, your tickets email is your proof of purchase. Or <Link href="/tickets">get tickets</Link>.
       </p>
     </section>
   );

@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { isEmailConfigured, sendEmail } from "./email";
-import { receiptEmail, ticketsEmail, type OrderForEmail } from "./email-templates";
+import { ticketsEmail, type OrderForEmail } from "./email-templates";
 import { issueTickets } from "./issue-tickets";
 import { supabase } from "./supabase";
 import type { PaymentMethod } from "./ticket-types";
@@ -35,10 +35,11 @@ type SaleRow = {
 };
 
 /**
- * For a paid order: issues its tickets, then sends the receipt and the tickets email, each at most once.
- * Each email is "claimed" by stamping its sent time before sending, so two webhook deliveries arriving
- * together can't both send it; a failed send releases the claim so a retry (or "Resend emails") works.
- * `force` re-sends emails that already went out (for the admin "Resend emails" button).
+ * For a paid order: issues its tickets, then sends one email with the QR codes and an order summary.
+ * (There used to be a separate receipt email; it was dropped to halve the email count.)
+ * The email is "claimed" by stamping its sent time before sending, so two webhook deliveries arriving
+ * together can't both send it; a failed send releases the claim so a retry (or "Resend email") works.
+ * `force` re-sends it even if it already went out (for the admin "Resend email" button).
  */
 export async function fulfilSale(saleId: string, { force = false } = {}) {
   const db = supabase();
@@ -76,7 +77,7 @@ export async function fulfilSale(saleId: string, { force = false } = {}) {
   const stamp = force ? `-${Date.now()}` : "";
   const sent: string[] = [];
 
-  async function once(column: "receipt_sent_at" | "tickets_sent_at", send: () => Promise<unknown>) {
+  async function once(column: "tickets_sent_at", send: () => Promise<unknown>) {
     let claim = db.from("ticket_sales").update({ [column]: new Date().toISOString() }).eq("id", sale!.id);
     if (!force) claim = claim.is(column, null);
     const { data: claimed, error: claimError } = await claim.select("id");
@@ -90,11 +91,6 @@ export async function fulfilSale(saleId: string, { force = false } = {}) {
       throw e;
     }
   }
-
-  await once("receipt_sent_at", () => {
-    const r = receiptEmail(order);
-    return sendEmail({ to: order.buyerEmail, ...r, idempotencyKey: `receipt-${order.id}${stamp}` });
-  });
 
   await once("tickets_sent_at", async () => {
     const live = tickets.filter((t) => !t.void);

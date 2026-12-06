@@ -61,7 +61,7 @@ async function handle(event: BachsEvent) {
         .maybeSingle<{ id: string | null; status: string | null }>();
       if (error) throw new Error(error.message);
       revalidateTag(TIERS_TAG, "max");
-      // Tickets + receipt and tickets emails. Done before replying so a failure makes Bachs retry;
+      // Tickets + the tickets email (which includes the order summary). Done before replying so a failure makes Bachs retry;
       // anything already sent is skipped on the retry.
       if (sale?.id && sale.status === "paid") await fulfilSale(sale.id);
       return;
