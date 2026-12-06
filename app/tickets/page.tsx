@@ -18,7 +18,9 @@ export default async function TicketsPage() {
         <h1>Get tickets</h1>
       </header>
       {tiers.length === 0 ? (
-        <p className="tk-note">Tickets aren&apos;t on sale yet. Check back soon.</p>
+        <p className={EVENT.soldOutNotice ? "sold-out" : "tk-note"} role="status">
+          {EVENT.soldOutNotice ?? "Tickets aren't on sale yet. Check back soon."}
+        </p>
       ) : (
         <TicketCheckout tiers={tiers} paymentsOpen={isBachsConfigured()} />
       )}

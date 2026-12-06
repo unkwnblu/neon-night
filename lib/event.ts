@@ -12,6 +12,11 @@ export const EVENT = {
   /** When tickets go on sale (Lagos time). Shows a countdown on the last screen until then. */
   ticketsDrop: "2026-11-18T12:00:00+01:00" as string | null,
   ticketsUrl: null as string | null,
+  /**
+   * Shown on the last screen and on /tickets while no tickets are on sale (every tier hidden in
+   * /admin). Goes away by itself once a tier is visible again. null shows the usual wording.
+   */
+  soldOutNotice: "Tickets are currently sold out. Restocking more in the next 24 hours." as string | null,
   instagramUrl: null as string | null,
 };
 

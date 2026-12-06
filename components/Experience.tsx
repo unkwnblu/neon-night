@@ -165,6 +165,8 @@ export default function Experience({ tiers = [], sponsors = [] }: { tiers?: Publ
   const eventStart = eventStartIso();
   // Our own checkout once tiers exist in /admin; an external ticketsUrl in lib/event.ts still wins if set.
   const ticketsLink = EVENT.ticketsUrl ?? (tiers.length ? "/tickets" : null);
+  // Nothing on sale right now (every tier hidden in /admin): say so instead of "out now".
+  const soldOut = !ticketsLink && Boolean(EVENT.soldOutNotice);
   const [entered, setEntered] = useState(false);
   const [beat, setBeat] = useState(0);
   // Index of the artist whose stop the camera is right at (not just nearest), for their song.
@@ -397,18 +399,18 @@ export default function Experience({ tiers = [], sponsors = [] }: { tiers?: Publ
           <EventWhenWhere big />
           {ticketsDrop && !EVENT.ticketsUrl ? (
             <>
-              <p className="eyebrow mt-5">Tickets drop {formatLagos(ticketsDrop)}</p>
+              {!soldOut && <p className="eyebrow mt-5">Tickets drop {formatLagos(ticketsDrop)}</p>}
               <Countdown
                 to={ticketsDrop}
                 label="Time until tickets drop"
                 done={
                   eventStart ? (
                     <>
-                      <p className="eyebrow mt-5">Tickets are out now · Counting down to the night</p>
+                      <p className="eyebrow mt-5">{soldOut ? "Counting down to the night" : "Tickets are out now · Counting down to the night"}</p>
                       <Countdown to={eventStart} label="Time until Neon Night" />
                     </>
                   ) : (
-                    <p className="line">Tickets are out now.</p>
+                    !soldOut && <p className="line">Tickets are out now.</p>
                   )
                 }
               />
@@ -417,6 +419,11 @@ export default function Experience({ tiers = [], sponsors = [] }: { tiers?: Publ
             <Countdown to={eventStart} label="Time until Neon Night" />
           ) : (
             <p className="line">Date, venue and tickets drop soon.</p>
+          )}
+          {soldOut && (
+            <p className="sold-out" role="status">
+              {EVENT.soldOutNotice}
+            </p>
           )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             {ticketsLink && (
