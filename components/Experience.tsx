@@ -374,12 +374,16 @@ export default function Experience({ tiers = [], sponsors = [] }: { tiers?: Publ
       ))}
 
       <Beat active={beat === LAST_BEAT - 1} className="items-center justify-end text-center">
-        <ul className="djs" aria-label="DJs">
-          {DJS.map((dj, i) => (
-            <DjCard key={i} dj={dj} index={i} show={entered} />
-          ))}
-        </ul>
-        <p className="eyebrow">On the decks</p>
+        {DJS.length > 0 && (
+          <>
+            <ul className="djs" aria-label="DJs">
+              {DJS.map((dj, i) => (
+                <DjCard key={i} dj={dj} index={i} show={entered} />
+              ))}
+            </ul>
+            <p className="eyebrow">On the decks</p>
+          </>
+        )}
         <h2 className="statement">
           One floor. <em>Every</em> sound.
         </h2>

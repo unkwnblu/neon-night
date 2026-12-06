@@ -37,27 +37,18 @@ export const ARTISTS: Artist[] = [
     // "4:44 Freestyle", from 0:49.
     track: { src: "/audio/zen-4-44-freestyle.mp3", startAt: 49 },
   },
-  // Mystery guest: silhouette from the "Special guest" poster, name kept secret.
-  {
-    name: "???",
-    image: "/artists/mystery-guest.jpg",
-    // Starts at the chorus (~0:42.5); half a second early so it lands as the fade-in finishes.
-    track: { src: "/audio/tap-am.mp3", startAt: 42 },
-  },
-  { name: null, image: null },
+  { name: "DJ Gecho", image: "/djs/dj-gecho.jpg" },
+  { name: "DJ Remix", image: "/djs/dj-remix.jpg" },
   { name: null, image: null },
   { name: null, image: null },
 ];
 
 /**
- * The two DJs shown as cards on the dance-floor stop. They work the same way
- * as the lineup slots: a "?" card until `name` and `image` are filled in.
- * A portrait photo (taller than wide) fits the card best.
+ * DJ cards on the dance-floor stop, in the same shape as the lineup slots: a "?" card until
+ * `name` and `image` are filled in. A portrait photo (taller than wide) fits the card best.
+ * Empty, the stop shows just its headline.
  */
-export const DJS: Artist[] = [
-  { name: "DJ Remix", image: "/djs/dj-remix.jpg" },
-  { name: "DJ Gecho", image: "/djs/dj-gecho.jpg" },
-];
+export const DJS: Artist[] = [];
 
 /** hero, intro, one per artist, the floor, landing */
 export const BEAT_COUNT = ARTISTS.length + 4;
