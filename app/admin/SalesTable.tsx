@@ -57,26 +57,67 @@ function emailState(s: Sale): { label: string; tone: "ok" | "bad" | "muted" } | 
 export function SalesTable({ sales }: { sales: Sale[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // "" = every ticket type.
+  const [tier, setTier] = useState("");
   const [shown, setShown] = useState(PAGE);
   // By id, so the panel shows fresh data after a refund or resend refreshes the list.
   const [openId, setOpenId] = useState<string | null>(null);
   const open = openId ? (sales.find((x) => x.id === openId) ?? null) : null;
   const dialog = useRef<HTMLDialogElement>(null);
 
+  // Status counts follow the ticket type picked, so "Paid 12" means 12 paid of that type.
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { all: sales.length, paid: 0, pending: 0, refunded: 0, expired: 0 };
-    for (const s of sales) c[s.status]++;
+    const ofTier = tier ? sales.filter((s) => s.tierId === tier) : sales;
+    const c: Record<Filter, number> = { all: ofTier.length, paid: 0, pending: 0, refunded: 0, expired: 0 };
+    for (const s of ofTier) c[s.status]++;
     return c;
+  }, [sales, tier]);
+
+  // Ticket types that have sales, with how many orders each, A to Z.
+  const tiers = useMemo(() => {
+    const m = new Map<string, { name: string; orders: number }>();
+    for (const s of sales) {
+      const t = m.get(s.tierId) ?? { name: s.tierName, orders: 0 };
+      t.orders++;
+      m.set(s.tierId, t);
+    }
+    return [...m.entries()].map(([id, t]) => ({ id, ...t })).sort((a, b) => a.name.localeCompare(b.name));
   }, [sales]);
+
+  // Paid orders per ticket type: how many people bought each one.
+  const breakdown = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; people: number; orders: number; revenue: number }>();
+    for (const s of sales) {
+      if (s.status !== "paid") continue;
+      const t = m.get(s.tierId) ?? { id: s.tierId, name: s.tierName, people: 0, orders: 0, revenue: 0 };
+      t.people += s.quantity * s.groupSize;
+      t.orders++;
+      t.revenue += s.totalNaira;
+      m.set(s.tierId, t);
+    }
+    return [...m.values()].sort((a, b) => b.people - a.people);
+  }, [sales]);
+  const list = useRef<HTMLElement>(null);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sales.filter(
       (s) =>
         (filter === "all" || s.status === filter) &&
+        (!tier || s.tierId === tier) &&
         (!q || `${s.buyerName} ${s.buyerEmail} ${s.tierName} ${s.note ?? ""} ${s.discountCode ?? ""}`.toLowerCase().includes(q)),
     );
-  }, [sales, query, filter]);
+  }, [sales, query, filter, tier]);
+
+  // Paid orders in the current filter, for the footer total.
+  const paidMatches = useMemo(() => {
+    const paid = matches.filter((s) => s.status === "paid");
+    return {
+      orders: paid.length,
+      tickets: paid.reduce((n, s) => n + s.quantity * s.groupSize, 0),
+      total: paid.reduce((n, s) => n + s.totalNaira, 0),
+    };
+  }, [matches]);
 
   // Read once when the list mounts; used for the "Today" / "Yesterday" headings.
   const [today] = useState(() => lagosDay(Date.now()));
@@ -110,8 +151,76 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
     );
   }
 
+  const people = breakdown.reduce((n, t) => n + t.people, 0);
+  const topPeople = Math.max(...breakdown.map((t) => t.people), 1);
+
   return (
-    <section className="ad-card ad-card-flush">
+    <>
+      {breakdown.length > 0 && (
+        <section className="ad-card ad-card-flush">
+          <header className="ad-card-head ad-tb-head">
+            <div>
+              <h2>By ticket type</h2>
+              <p>Paid orders only · click a type to see its buyers</p>
+            </div>
+          </header>
+          <div className="ad-table-wrap">
+            <table className="ad-table ad-tb-table">
+              <thead>
+                <tr>
+                  <th>Ticket type</th>
+                  <th className="num">People</th>
+                  <th className="num">Orders</th>
+                  <th className="num">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {breakdown.map((t) => (
+                  <tr
+                    key={t.id}
+                    className="ad-tb-row"
+                    aria-current={tier === t.id ? "true" : undefined}
+                    tabIndex={0}
+                    onClick={() => {
+                      setTier(tier === t.id ? "" : t.id);
+                      setShown(PAGE);
+                      list.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.currentTarget.click();
+                      }
+                    }}
+                  >
+                    <td>
+                      <b>{t.name}</b>
+                      <span className="ad-tb-bar" aria-hidden>
+                        <span style={{ width: `${(t.people / topPeople) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="num">
+                      <b>{t.people.toLocaleString("en-NG")}</b>
+                      <small>{people ? Math.round((t.people / people) * 100) : 0}%</small>
+                    </td>
+                    <td className="num">{t.orders.toLocaleString("en-NG")}</td>
+                    <td className="num">{naira(t.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td className="num">{people.toLocaleString("en-NG")}</td>
+                  <td className="num">{breakdown.reduce((n, t) => n + t.orders, 0).toLocaleString("en-NG")}</td>
+                  <td className="num">{naira(breakdown.reduce((n, t) => n + t.revenue, 0))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      )}
+    <section ref={list} className="ad-card ad-card-flush ad-tb-list">
       <div className="ad-toolbar">
         <label className="ad-search">
           <IconSearch />
@@ -126,8 +235,26 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
             aria-label="Search sales"
           />
         </label>
+        {tiers.length > 1 && (
+          <select
+            className="ad-select"
+            value={tier}
+            onChange={(e) => {
+              setTier(e.target.value);
+              setShown(PAGE);
+            }}
+            aria-label="Filter by ticket type"
+          >
+            <option value="">All ticket types</option>
+            {tiers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.orders})
+              </option>
+            ))}
+          </select>
+        )}
         <div className="ad-segmented ad-segmented-scroll" role="group" aria-label="Filter by status">
-          {FILTERS.filter(([f]) => f === "all" || counts[f] > 0).map(([f, label]) => (
+          {FILTERS.filter(([f]) => f === "all" || f === filter || counts[f] > 0).map(([f, label]) => (
             <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
               {label} <span className="ad-count">{counts[f]}</span>
             </button>
@@ -190,6 +317,12 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
       <footer className="ad-table-foot">
         <span>
           Showing {Math.min(shown, matches.length)} of {matches.length}
+          {(tier || query.trim() || filter !== "all") && paidMatches.orders > 0 && (
+            <>
+              {" "}
+              · {paidMatches.tickets.toLocaleString("en-NG")} ticket{paidMatches.tickets === 1 ? "" : "s"} paid · {naira(paidMatches.total)}
+            </>
+          )}
         </span>
         {matches.length > shown && (
           <button className="ad-btn ad-btn-quiet ad-btn-sm" onClick={() => setShown((n) => n + PAGE)}>
@@ -209,6 +342,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
         {open && <SaleDetails key={open.id} s={open} onClose={() => dialog.current?.close()} />}
       </dialog>
     </section>
+    </>
   );
 }
 

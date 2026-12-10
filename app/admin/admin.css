@@ -969,6 +969,109 @@
   outline: none;
 }
 
+/* Sales: paid people per ticket type. */
+.ad-tb-head {
+  padding: 1rem 1.25rem 0.75rem;
+}
+
+/* Four short columns: fits a phone without sideways scrolling. */
+.ad-table.ad-tb-table {
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .ad-table.ad-tb-table :is(th, td) {
+    padding: 0.7rem 0.5rem;
+    font-size: 13px;
+  }
+
+  .ad-table.ad-tb-table :is(th, td):first-child {
+    padding-left: 1rem;
+  }
+
+  .ad-table.ad-tb-table :is(th, td):last-child {
+    padding-right: 1rem;
+  }
+}
+
+.ad-tb-table td.num,
+.ad-tb-table tfoot td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-tb-table td.num small {
+  display: inline;
+  margin-left: 0.4rem;
+}
+
+.ad-tb-row {
+  cursor: pointer;
+}
+
+.ad-tb-row[aria-current="true"] {
+  background: rgb(57 255 20 / 0.07);
+  box-shadow: inset 3px 0 0 var(--ad-accent);
+}
+
+.ad-tb-row:focus-visible {
+  outline: 2px solid var(--ad-accent);
+  outline-offset: -2px;
+}
+
+.ad-tb-bar {
+  display: block;
+  height: 4px;
+  max-width: 220px;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: var(--ad-surface-2);
+  overflow: hidden;
+}
+
+.ad-tb-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ad-accent);
+}
+
+.ad-tb-table tfoot td {
+  padding: 0.8rem 1.25rem;
+  font-weight: 700;
+}
+
+.ad-tb-table tfoot td + td {
+  padding-left: 0.5rem;
+}
+
+.ad-tb-list {
+  scroll-margin-top: 1rem;
+}
+
+/* Ticket type filter on the sales list. */
+.ad-select {
+  height: 38px;
+  max-width: 100%;
+  padding: 0 2rem 0 0.75rem;
+  border: 1px solid var(--ad-border-strong);
+  border-radius: 10px;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ad-muted) 50%) right 14px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ad-muted) 50%) right 9px center / 5px 5px no-repeat,
+    var(--ad-bg);
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.ad-select:focus-visible {
+  border-color: var(--ad-accent);
+  outline: none;
+}
+
 .ad-segmented {
   display: inline-flex;
   padding: 3px;
@@ -1773,6 +1876,319 @@ p.admin-error {
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* Checked-in list under the scanner. Tap a row to reopen it (e.g. to undo). */
+.sc-list {
+  padding: 1rem 16px calc(1.5rem + env(safe-area-inset-bottom));
+  background: var(--ad-bg);
+}
+
+.sc-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.sc-list-head h2 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ad-text-2);
+}
+
+.sc-list-head h2 span {
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(34 197 94 / 0.15);
+  color: #22c55e;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-list-head input {
+  flex: 1 1 180px;
+  max-width: 260px;
+  height: 38px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ad-border-strong);
+  border-radius: 9px;
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.sc-list-head input:focus {
+  border-color: var(--ad-accent);
+  outline: none;
+}
+
+.sc-list-empty {
+  padding: 1rem 0;
+  color: var(--ad-muted);
+  font-size: 14px;
+}
+
+.sc-list ol {
+  list-style: none;
+  border: 1px solid var(--ad-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sc-list li + li {
+  border-top: 1px solid var(--ad-border);
+}
+
+.sc-list li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-list li button:hover {
+  background: var(--ad-hover);
+}
+
+.sc-list-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sc-list-name small {
+  font-weight: 500;
+  color: var(--ad-muted);
+}
+
+.sc-list-meta {
+  grid-column: 1;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--ad-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sc-list-meta code {
+  letter-spacing: 0.04em;
+}
+
+.sc-list time {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #22c55e;
+}
+
+/* ---------- Withdrawals ---------- */
+
+/* Overview: what's actually left after withdrawals. */
+.ad-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2.5rem;
+  padding: 1.25rem 1.5rem;
+  border-color: rgb(57 255 20 / 0.35);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgb(57 255 20 / 0.09), transparent 55%),
+    var(--ad-surface);
+}
+
+.ad-balance > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-right: auto;
+}
+
+.ad-balance > div:first-child b {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-balance b.is-neg {
+  color: var(--ad-red);
+}
+
+.ad-balance dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+
+.ad-balance dt {
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+
+.ad-balance dd {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .ad-balance {
+    padding: 1rem;
+  }
+
+  .ad-balance > div:first-child b {
+    font-size: 28px;
+  }
+}
+
+/* Five short columns: narrower than the sales table, so Delete stays in view on laptops. */
+.ad-wd-table {
+  min-width: 560px;
+}
+
+.ad-wd-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-wd-day {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-wd-note {
+  min-width: 12rem;
+  color: var(--ad-text-2);
+}
+
+.ad-wd-pill {
+  margin-left: 0.5rem;
+}
+
+.ad-wd-row {
+  cursor: pointer;
+}
+
+.ad-wd-row:focus-visible {
+  outline: 2px solid var(--ad-accent);
+  outline-offset: -2px;
+}
+
+/* Withdrawal details panel. */
+.ad-wd-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 1.25rem 0 1.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--ad-border);
+  border-radius: 14px;
+  background: var(--ad-surface-2);
+}
+
+.ad-wd-hero b {
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-wd-hero small {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+
+.ad-wd-dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: 0.7rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
+.ad-wd-dl dt {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+
+.ad-wd-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ad-wd-sub {
+  margin: 0 0 0.8rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ad-border);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ad-muted);
+}
+
+.ad-wd-lockline {
+  font-size: 13px;
+}
+
+/* Fixed payout account: greyed out and locked so it reads as not editable. */
+.ad-wd-payout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--ad-border-strong);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.02);
+}
+
+@media (max-width: 560px) {
+  .ad-wd-payout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ad-wd-payout legend {
+  padding: 0 0.4rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ad-muted);
+}
+
+.ad-wd-payout input {
+  background: var(--ad-surface-2);
+  color: var(--ad-muted);
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.ad-wd-payout small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ad-wd-mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
 }
 
 /* ---------- Owner: publicity fund ---------- */

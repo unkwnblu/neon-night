@@ -104,3 +104,9 @@ export const IconCalendar = (p: P) => (
     <path d="M3.5 10h17M8 3v4M16 3v4" />
   </svg>
 );
+export const IconWithdraw = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+    <path d="M12 3v9M8.5 8.5 12 12l3.5-3.5" />
+  </svg>
+);

@@ -97,3 +97,38 @@ export async function checkInStats() {
   const rows = data as { checked_in_at: string | null }[];
   return { issued: rows.length, checkedIn: rows.filter((r) => r.checked_in_at).length };
 }
+
+export type CheckIn = {
+  code: string;
+  holderName: string;
+  tierName: string;
+  holderNumber: number;
+  ofQuantity: number;
+  checkedInAt: string;
+};
+
+/** Tickets verified at the door, newest first, from every phone scanning. */
+export async function recentCheckIns(limit = 500): Promise<CheckIn[]> {
+  const { data, error } = await supabase()
+    .from("tickets")
+    .select("code, holder_number, checked_in_at, ticket_tiers(name), ticket_sales(buyer_name, quantity, group_size)")
+    .not("checked_in_at", "is", null)
+    .order("checked_in_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  type R = {
+    code: string;
+    holder_number: number;
+    checked_in_at: string;
+    ticket_tiers: { name: string } | null;
+    ticket_sales: { buyer_name: string; quantity: number; group_size: number } | null;
+  };
+  return (data as unknown as R[]).map((t) => ({
+    code: t.code,
+    holderName: t.ticket_sales?.buyer_name ?? "Unknown",
+    tierName: t.ticket_tiers?.name ?? "Ticket",
+    holderNumber: t.holder_number,
+    ofQuantity: (t.ticket_sales?.quantity ?? 1) * (t.ticket_sales?.group_size ?? 1),
+    checkedInAt: t.checked_in_at,
+  }));
+}

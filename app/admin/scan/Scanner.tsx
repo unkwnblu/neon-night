@@ -4,18 +4,27 @@ import jsQR from "jsqr";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { Role } from "@/lib/admin-auth";
-import type { ScanResult } from "@/lib/checkin";
+import type { CheckIn, ScanResult } from "@/lib/checkin";
 import { formatLagos } from "@/lib/ticket-types";
 import { logout } from "../actions";
-import { scanAction, undoAction, verifyAction, type ScanResponse } from "./actions";
+import { refreshCheckInsAction, scanAction, undoAction, verifyAction, type ScanResponse } from "./actions";
 
 type Stats = { issued: number; checkedIn: number };
 
-export function Scanner({ role, initialStats }: { role: Role; initialStats: Stats }) {
+export function Scanner({
+  role,
+  initialStats,
+  initialRecent,
+}: {
+  role: Role;
+  initialStats: Stats;
+  initialRecent: CheckIn[];
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const paused = useRef(false);
   const [stats, setStats] = useState(initialStats);
+  const [recent, setRecent] = useState(initialRecent);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [justVerified, setJustVerified] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +34,7 @@ export function Scanner({ role, initialStats }: { role: Role; initialStats: Stat
 
   const apply = useCallback((res: ScanResponse) => {
     if (res.stats) setStats(res.stats);
+    if (res.recent) setRecent(res.recent);
     if (res.error) {
       setError(res.error);
       paused.current = false;
@@ -51,6 +61,22 @@ export function Scanner({ role, initialStats }: { role: Role; initialStats: Stat
     setManual("");
     paused.current = false;
   };
+
+  // Other phones at the door verify tickets too: pull the list every 15 s while this tab is open.
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.hidden) return;
+      const res = await refreshCheckInsAction();
+      if (res.stats) setStats(res.stats);
+      if (res.recent) setRecent(res.recent);
+    };
+    const id = setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   // Camera + decode loop. jsQR reads frames from a small canvas, which works on iPhone and Android alike.
   useEffect(() => {
@@ -155,6 +181,8 @@ export function Scanner({ role, initialStats }: { role: Role; initialStats: Stat
           {error}
         </p>
       )}
+
+      <CheckInList items={recent} total={stats.checkedIn} onOpen={lookUp} />
 
       {result && (
         <ResultSheet
@@ -279,3 +307,65 @@ function ResultSheet({
     </section>
   );
 }
+
+function CheckInList({ items, total, onOpen }: { items: CheckIn[]; total: number; onOpen: (code: string) => void }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? items.filter((c) => c.holderName.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
+    : items;
+
+  return (
+    <section className="sc-list" aria-label="Checked-in tickets">
+      <div className="sc-list-head">
+        <h2>
+          Checked in <span>{total}</span>
+        </h2>
+        {items.length > 0 && (
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or code"
+            aria-label="Search checked-in tickets"
+          />
+        )}
+      </div>
+      {items.length === 0 ? (
+        <p className="sc-list-empty">No one checked in yet. Verified tickets show up here.</p>
+      ) : shown.length === 0 ? (
+        <p className="sc-list-empty">No checked-in ticket matches &ldquo;{query.trim()}&rdquo;.</p>
+      ) : (
+        <ol>
+          {shown.map((c) => (
+            <li key={c.code}>
+              <button onClick={() => onOpen(c.code)}>
+                <span className="sc-list-name">
+                  {c.holderName}
+                  {c.ofQuantity > 1 && (
+                    <small>
+                      {" "}
+                      · {c.holderNumber} of {c.ofQuantity}
+                    </small>
+                  )}
+                </span>
+                <span className="sc-list-meta">
+                  {c.tierName} · <code>{c.code}</code>
+                </span>
+                <time dateTime={c.checkedInAt}>{timeLagos(c.checkedInAt)}</time>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+const timeFormat = new Intl.DateTimeFormat("en-NG", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Africa/Lagos",
+});
+const timeLagos = (iso: string) => timeFormat.format(new Date(iso));

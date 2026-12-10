@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { EVENT, eventStartIso, eventWhen } from "@/lib/event";
 import { getDashboard } from "@/lib/sales";
 import { formatLagos, formatNaira, PAYMENT_METHODS } from "@/lib/ticket-types";
+import { getWithdrawals } from "@/lib/withdrawals";
 import { DailyChart } from "../ui/DailyChart";
 import { IconBox, IconCalendar, IconTicket, IconUsers, IconWallet } from "../ui/Icons";
 import { LaunchCountdown } from "../ui/LaunchCountdown";
@@ -25,7 +26,14 @@ async function Overview() {
   if (notice) return notice;
 
   const owner = await viewerIsOwner();
-  const { tiers, sales, totals, byMethod, daily, loadedAt: now } = await getDashboard({ owner });
+  const [{ tiers, sales, totals, byMethod, daily, loadedAt: now }, { withdrawals }] = await Promise.all([
+    getDashboard({ owner }),
+    getWithdrawals({ owner }),
+  ]);
+  // What's actually left: money collected into the main account minus what's been withdrawn from it.
+  const withdrawnMain = withdrawals.filter((w) => w.account === "main").reduce((n, w) => n + w.amountNaira, 0);
+  const balance = totals.mainBalance - withdrawnMain;
+  const publicityLeft = totals.publicity - withdrawals.filter((w) => w.account === "publicity").reduce((n, w) => n + w.amountNaira, 0);
   const visible = tiers.filter((t) => !t.hidden);
   const firstDrop = visible.map((t) => t.salesStart).sort()[0];
   // With an unlimited tier there's no overall cap, so the bar shows each tier's share of sales instead.
@@ -124,6 +132,37 @@ async function Overview() {
             )}
           </div>
         </div>
+      </section>
+
+      <section className="ad-card ad-balance">
+        <div>
+          <span className="ad-kpi-label">
+            <span className="ad-kpi-icon">
+              <IconWallet />
+            </span>
+            Balance left
+          </span>
+          <b className={balance < 0 ? "is-neg" : undefined}>{balance < 0 ? `−${formatNaira(-balance)}` : naira(balance)}</b>
+        </div>
+        <dl>
+          <div>
+            <dt>Collected</dt>
+            <dd>{naira(totals.mainBalance)}</dd>
+          </div>
+          <div>
+            <dt>Withdrawn</dt>
+            <dd>−{naira(withdrawnMain)}</dd>
+          </div>
+          {owner && totals.publicity > 0 && (
+            <div>
+              <dt>Publicity fund left</dt>
+              <dd>{naira(publicityLeft)}</dd>
+            </div>
+          )}
+        </dl>
+        <Link className="ad-btn ad-btn-quiet ad-btn-sm" href="/admin/withdrawals">
+          Withdrawals
+        </Link>
       </section>
 
       <div className="ad-kpis">

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { requireDoor } from "@/lib/admin-auth";
-import { checkInStats } from "@/lib/checkin";
+import { checkInStats, recentCheckIns } from "@/lib/checkin";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { Scanner } from "./Scanner";
 
@@ -17,6 +17,6 @@ export default function ScanPage() {
 async function Gate() {
   const role = await requireDoor();
   if (!isSupabaseConfigured()) return <div className="sc-shell sc-loading">The ticket database isn&apos;t configured.</div>;
-  const stats = await checkInStats();
-  return <Scanner role={role} initialStats={stats} />;
+  const [stats, recent] = await Promise.all([checkInStats(), recentCheckIns()]);
+  return <Scanner role={role} initialStats={stats} initialRecent={recent} />;
 }
