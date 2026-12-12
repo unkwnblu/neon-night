@@ -72,9 +72,13 @@ export async function removeTier(_prev: DeleteState, form: FormData): Promise<De
 export type SaleFormState = { errors?: SaleErrors; saved?: number; values?: Record<string, string> };
 
 export async function recordSaleAction(_prev: SaleFormState, form: FormData): Promise<SaleFormState> {
-  await requireAdmin();
+  const role = await requireAdmin();
   const { input, errors } = parseSaleForm(form);
   if (errors) return { errors, values: echo(form) };
+  // Complimentary tickets are owner only.
+  if (input.paymentMethod === "complimentary" && role !== "owner") {
+    return { errors: { paymentMethod: "Pick how they paid." }, values: echo(form) };
+  }
   let saleId: string;
   try {
     saleId = await recordSale(input);

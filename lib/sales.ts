@@ -98,10 +98,12 @@ export type Dashboard = {
   /** sold / held / capacity / remaining here count people (a Group of 5 is 5), i.e. tickets issued. */
   totals: {
     revenue: number;
-    /** Tickets paid for (complimentary ones not included). */
+    /** Tickets out: for the owner, complimentary ones included; for admins, paid ones only. */
     sold: number;
+    /** Tickets paid for, complimentary ones never included. */
+    paidTickets: number;
     held: number;
-    /** Complimentary (promo) tickets given out, in people, and how many orders. */
+    /** Owner only (zero for admins): complimentary (promo) tickets given out, in people, and how many orders. */
     comps: number;
     compOrders: number;
     /** null when any tier is unlimited, so there's no overall cap. */
@@ -144,7 +146,10 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
   // Every order whose tickets are live: paid ones and complimentary (promo) ones.
   const allPaid = allSales.filter((s) => s.status === "paid");
   // What this viewer may see as sales and money.
-  const sales = owner ? allSales : allSales.filter((s) => !s.publicity).map((s) => ({ ...s, publicity: false, publicityNote: null }));
+  // Admins never see publicity-fund sales or complimentary (promo) tickets: both are owner only.
+  const sales = owner
+    ? allSales
+    : allSales.filter((s) => !s.publicity && !isComp(s)).map((s) => ({ ...s, publicity: false, publicityNote: null }));
   // Paid orders are money in; complimentary ones are kept apart and never count as paid or revenue.
   const paid = sales.filter((s) => s.status === "paid" && !isComp(s));
   const comps = sales.filter((s) => s.status === "paid" && isComp(s));
@@ -194,7 +199,9 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
     : tierStats.reduce((n, t) => n + (t.quantity ?? 0) * t.groupSize, 0);
   const issued = allPaid.reduce((n, s) => n + s.quantity * s.groupSize, 0);
   const compPeople = allSales.filter((s) => s.status === "paid" && isComp(s)).reduce((n, s) => n + s.quantity * s.groupSize, 0);
-  const sold = issued - compPeople;
+  const paidTickets = issued - compPeople;
+  // The owner's "tickets sold" counts complimentary tickets too; admins don't know about them.
+  const sold = owner ? issued : paidTickets;
   const held = tierStats.reduce((n, t) => n + t.held * t.groupSize, 0);
   const revenue = paid.reduce((n, s) => n + s.totalNaira, 0);
   const publicity = publicityPaid.reduce((n, s) => n + s.totalNaira, 0);
@@ -207,10 +214,11 @@ export async function getDashboard({ owner = false }: { owner?: boolean } = {}):
       held,
       capacity,
       remaining: capacity === null ? null : Math.max(capacity - issued - held, 0),
-      comps: compPeople,
+      paidTickets,
+      comps: owner ? compPeople : 0,
       compOrders: comps.length,
       orders: paid.length,
-      refunds: sales.filter((s) => s.status === "refunded").length,
+      refunds: sales.filter((s) => s.status === "refunded" && !isComp(s)).length,
       online: paid.filter((s) => s.source === "online").length,
       oversold: paid.filter((s) => s.oversold).length,
       publicity,

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconOverview, IconPercent, IconReceipt, IconScan, IconStar, IconTicket, IconWallet, IconWithdraw } from "./Icons";
+import { IconGift, IconOverview, IconPercent, IconReceipt, IconScan, IconStar, IconTicket, IconWallet, IconWithdraw } from "./Icons";
 
 const ITEMS = [
   { href: "/admin", label: "Overview", Icon: IconOverview },
@@ -14,7 +14,10 @@ const ITEMS = [
   { href: "/admin/scan", label: "Check-in", Icon: IconScan },
 ] as const;
 
-const OWNER_ITEMS = [{ href: "/admin/publicity", label: "Publicity", Icon: IconWallet }] as const;
+const OWNER_ITEMS = [
+  { href: "/admin/complimentary", label: "Complimentary", Icon: IconGift },
+  { href: "/admin/publicity", label: "Publicity", Icon: IconWallet },
+] as const;
 
 /** `owner` adds the owner-only pages; admins never see those links. */
 export function Nav({ owner = false }: { owner?: boolean }) {

@@ -9,7 +9,17 @@ type TierOption = { id: string; name: string; priceNaira: number; remaining: num
 
 export type { TierOption };
 
-export function SaleForm({ tiers, onSaved }: { tiers: TierOption[]; onSaved?: () => void }) {
+export function SaleForm({
+  tiers,
+  onSaved,
+  defaultMethod,
+  owner = false,
+}: {
+  tiers: TierOption[];
+  onSaved?: () => void;
+  defaultMethod?: string;
+  owner?: boolean;
+}) {
   const [state, action, pending] = useActionState<SaleFormState, FormData>(recordSaleAction, {});
   useEffect(() => {
     if (state.saved) onSaved?.();
@@ -17,7 +27,16 @@ export function SaleForm({ tiers, onSaved }: { tiers: TierOption[]; onSaved?: ()
   if (tiers.length === 0) return <p className="admin-muted">Add a ticket tier first.</p>;
   // Re-keyed after each save so the fields and the live total start fresh.
   return (
-    <SaleFields key={state.saved ?? 0} tiers={tiers} state={state} action={action} pending={pending} inDialog={Boolean(onSaved)} />
+    <SaleFields
+      key={state.saved ?? 0}
+      tiers={tiers}
+      state={state}
+      action={action}
+      pending={pending}
+      inDialog={Boolean(onSaved)}
+      defaultMethod={defaultMethod ?? "transfer"}
+      owner={owner}
+    />
   );
 }
 
@@ -27,18 +46,22 @@ function SaleFields({
   action,
   pending,
   inDialog,
+  defaultMethod,
+  owner,
 }: {
   tiers: TierOption[];
   state: SaleFormState;
   action: (form: FormData) => void;
   pending: boolean;
   inDialog: boolean;
+  defaultMethod: string;
+  owner: boolean;
 }) {
   const errors = state.errors ?? {};
   const v = state.values;
   const [tierId, setTierId] = useState(v?.tierId ?? "");
   const [qty, setQty] = useState(v?.quantity ?? "1");
-  const [method, setMethod] = useState(v?.paymentMethod ?? "transfer");
+  const [method, setMethod] = useState(v?.paymentMethod ?? defaultMethod);
   const comp = method === "complimentary";
   const tier = tiers.find((t) => t.id === tierId);
   const total = tier && /^\d+$/.test(qty) ? tier.priceNaira * Number(qty) : null;
@@ -69,8 +92,8 @@ function SaleFields({
         <input name="buyerEmail" type="email" defaultValue={v?.buyerEmail} autoComplete="off" required />
       </Field>
       <Field label="Paid by" error={errors.paymentMethod}>
-        <select name="paymentMethod" defaultValue={v?.paymentMethod ?? "transfer"} onChange={(e) => setMethod(e.target.value)} required>
-          {MANUAL_METHODS.map((value) => (
+        <select name="paymentMethod" defaultValue={v?.paymentMethod ?? defaultMethod} onChange={(e) => setMethod(e.target.value)} required>
+          {MANUAL_METHODS.filter((m) => owner || m !== "complimentary").map((value) => (
             <option key={value} value={value}>
               {PAYMENT_METHODS[value]}
             </option>

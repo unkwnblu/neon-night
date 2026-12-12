@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EVENT, eventStartIso, eventWhen } from "@/lib/event";
 import { getDashboard } from "@/lib/sales";
-import { formatLagos, formatNaira, PAYMENT_METHODS } from "@/lib/ticket-types";
+import { formatLagos, formatNaira, isComp, PAYMENT_METHODS } from "@/lib/ticket-types";
 import { getWithdrawals } from "@/lib/withdrawals";
 import { DailyChart } from "../ui/DailyChart";
 import { IconBox, IconCalendar, IconTicket, IconUsers, IconWallet } from "../ui/Icons";
@@ -40,7 +40,8 @@ async function Overview() {
   const cap = totals.capacity;
   const pct = cap ? Math.round((totals.sold / cap) * 100) : 0;
   const barBase = Math.max(cap ?? totals.sold, 1);
-  const recent = sales.slice(0, 6);
+  // Complimentary (promo) tickets aren't sales, so they're left out of the recent list.
+  const recent = sales.filter((s) => !isComp(s)).slice(0, 6);
   const avgOrder = totals.orders ? Math.round(totals.revenue / totals.orders) : 0;
   const methodTotal = byMethod.reduce((n, m) => n + m.revenue, 0);
   // Once tickets are on sale, the banner counts down to the night itself.
@@ -56,7 +57,7 @@ async function Overview() {
       <PageHeader
         title="Overview"
         subtitle="Ticket sales for Neon Night at a glance."
-        action={<RecordSale tiers={tiers.map(({ id, name, priceNaira, remaining, hidden, groupSize }) => ({ id, name, priceNaira, remaining, hidden, groupSize }))} />}
+        action={<RecordSale owner={owner} tiers={tiers.map(({ id, name, priceNaira, remaining, hidden, groupSize }) => ({ id, name, priceNaira, remaining, hidden, groupSize }))} />}
       />
 
       {totals.oversold > 0 && (
@@ -167,7 +168,7 @@ async function Overview() {
 
       <div className="ad-kpis">
         <Kpi icon={<IconWallet />} label="Revenue" value={naira(totals.revenue)} note={totals.refunds ? `${totals.refunds} refunded` : "After refunds"} />
-        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={`${cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`}${totals.comps ? ` · +${totals.comps.toLocaleString("en-NG")} complimentary` : ""}`}
+        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={`${cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`}${totals.comps ? ` · incl. ${totals.comps.toLocaleString("en-NG")} complimentary` : ""}`}
         />
         {totals.remaining === null ? (
           // No overall cap, so "tickets left" says nothing; recent momentum is more useful.

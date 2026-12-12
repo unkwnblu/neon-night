@@ -19,6 +19,13 @@ const FILTERS: [Filter, string][] = [
   ["expired", "Expired"],
 ];
 
+/** Same filters for the Complimentary page, worded for free tickets. */
+const COMP_FILTERS: [Filter, string][] = [
+  ["all", "All"],
+  ["comp", "Active"],
+  ["refunded", "Cancelled"],
+];
+
 const STATUS: Record<Shown, { label: string; cls: string }> = {
   paid: { label: "Paid", cls: "ad-pill-on-sale" },
   comp: { label: "Complimentary", cls: "ad-pill-comp" },
@@ -26,6 +33,10 @@ const STATUS: Record<Shown, { label: string; cls: string }> = {
   refunded: { label: "Refunded", cls: "" },
   expired: { label: "Expired", cls: "" },
 };
+
+/** A cancelled complimentary ticket reads "Cancelled" rather than "Refunded": no money changed hands. */
+const statusPill = (s: Sale) =>
+  isComp(s) && s.status === "refunded" ? { label: "Cancelled", cls: "" } : STATUS[shownStatus(s)];
 
 const qty = (s: Sale) => (s.groupSize > 1 ? `${s.quantity} × group of ${s.groupSize}` : `${s.quantity} × ${s.quantity === 1 ? "ticket" : "tickets"}`);
 const naira = (n: number) => (n ? formatNaira(n) : "₦0");
@@ -59,7 +70,8 @@ function emailState(s: Sale): { label: string; tone: "ok" | "bad" | "muted" } | 
   return { label: "Not emailed yet", tone: "muted" };
 }
 
-export function SalesTable({ sales }: { sales: Sale[] }) {
+/** `comp` lists complimentary (promo) tickets instead of sales, on their own page. */
+export function SalesTable({ sales, comp = false }: { sales: Sale[]; comp?: boolean }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   // "" = every ticket type.
@@ -129,12 +141,13 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
   const [today] = useState(() => lagosDay(Date.now()));
   // The visible page of orders, grouped into Lagos calendar days with each day's paid total.
   const days = useMemo(() => {
-    const out: { day: string; sales: Sale[]; paidCount: number; paidTotal: number }[] = [];
+    const out: { day: string; sales: Sale[]; paidCount: number; paidTotal: number; issued: number }[] = [];
     for (const s of matches.slice(0, shown)) {
       const day = lagosDay(s.createdAt);
       let g = out[out.length - 1];
-      if (!g || g.day !== day) out.push((g = { day, sales: [], paidCount: 0, paidTotal: 0 }));
+      if (!g || g.day !== day) out.push((g = { day, sales: [], paidCount: 0, paidTotal: 0, issued: 0 }));
       g.sales.push(s);
+      if (shownStatus(s) === "comp") g.issued += s.quantity * s.groupSize;
       if (shownStatus(s) === "paid") {
         g.paidCount++;
         g.paidTotal += s.totalNaira;
@@ -151,8 +164,12 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
   if (sales.length === 0) {
     return (
       <div className="ad-card ad-empty ad-empty-lg">
-        <p>No sales yet</p>
-        <span>Every order shows up here. Click one for the buyer&apos;s details, to resend their tickets or to refund.</span>
+        <p>{comp ? "No complimentary tickets yet" : "No sales yet"}</p>
+        <span>
+          {comp
+            ? "Free promo tickets you issue show up here. Click one to resend the tickets or cancel them."
+            : "Every order shows up here. Click one for the buyer's details, to resend their tickets or to refund."}
+        </span>
       </div>
     );
   }
@@ -260,7 +277,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
           </select>
         )}
         <div className="ad-segmented ad-segmented-scroll" role="group" aria-label="Filter by status">
-          {FILTERS.filter(([f]) => f === "all" || f === filter || counts[f] > 0).map(([f, label]) => (
+          {(comp ? COMP_FILTERS : FILTERS).filter(([f]) => f === "all" || f === filter || counts[f] > 0).map(([f, label]) => (
             <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
               {label} <span className="ad-count">{counts[f]}</span>
             </button>
@@ -275,7 +292,9 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
             <header className="ad-sl-dayhead">
               <h3>{dayLabel(d.day, today)}</h3>
               <span>
-                {d.paidCount} paid{d.paidCount ? ` · ${naira(d.paidTotal)}` : ""}
+                {comp
+                  ? `${d.issued} ticket${d.issued === 1 ? "" : "s"} issued`
+                  : `${d.paidCount} paid${d.paidCount ? ` · ${naira(d.paidTotal)}` : ""}`}
               </span>
             </header>
             <ul>
@@ -300,14 +319,14 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                       </span>
                       <span className="ad-sl-status">
                         <span className="ad-tg-pills">
-                          <span className={`ad-pill ${STATUS[shownStatus(s)].cls}`}>{STATUS[shownStatus(s)].label}</span>
+                          <span className={`ad-pill ${statusPill(s).cls}`}>{statusPill(s).label}</span>
                           {s.publicity && <span className="ad-pill ad-pill-publicity">Publicity</span>}
                           {s.oversold && <span className="ad-pill ad-pill-soldout">Oversold</span>}
                         </span>
                         {email && email.tone !== "ok" && <small className={`ad-sl-email-${email.tone}`}>{email.label}</small>}
                       </span>
                       <span className="ad-sl-amt">
-                        <b>{naira(s.totalNaira)}</b>
+                        <b>{isComp(s) ? "Free" : naira(s.totalNaira)}</b>
                         <small>{timeOf(s.createdAt)}</small>
                       </span>
                     </button>
@@ -372,7 +391,7 @@ function SaleDetails({ s, onClose }: { s: Sale; onClose: () => void }) {
       </header>
 
       <div className="ad-tg-pills ad-detail-pills">
-        <span className={`ad-pill ${STATUS[shownStatus(s)].cls}`}>{STATUS[shownStatus(s)].label}</span>
+        <span className={`ad-pill ${statusPill(s).cls}`}>{statusPill(s).label}</span>
         {s.publicity && <span className="ad-pill ad-pill-publicity">Publicity</span>}
         {s.oversold && <span className="ad-pill ad-pill-soldout">Oversold</span>}
         {email && <span className={`ad-pill ad-pill-email-${email.tone}`}>{email.label}</span>}

@@ -91,6 +91,13 @@ export const IconStar = (p: P) => (
     <path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" />
   </svg>
 );
+export const IconGift = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3.5" y="8" width="17" height="4" rx="1" />
+    <path d="M5 12v8h14v-8M12 8v12" />
+    <path d="M12 8c-1.5-3-5-3.5-5-1.2C7 8 9 8 12 8zM12 8c1.5-3 5-3.5 5-1.2C17 8 15 8 12 8z" />
+  </svg>
+);
 export const IconPercent = (p: P) => (
   <svg {...base} {...p}>
     <path d="M19 5 5 19" />
