@@ -41,7 +41,7 @@ export function RecordSale({ tiers }: { tiers: TierOption[] }) {
           <header className="ad-dialog-head">
             <div>
               <h2 id="record-sale-title">Record a sale</h2>
-              <p>For cash, transfer or POS payments you&apos;ve received.</p>
+              <p>For cash, transfer or POS payments you&apos;ve received, or free promo tickets.</p>
             </div>
             <button className="ad-icon-btn" onClick={() => dialog.current?.close()} aria-label="Close">
               <IconClose />

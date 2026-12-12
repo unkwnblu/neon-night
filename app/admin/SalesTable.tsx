@@ -1,22 +1,27 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { formatDay, formatLagos, formatNaira, lagosDay, PAYMENT_METHODS, type Sale } from "@/lib/ticket-types";
+import { formatDay, formatLagos, formatNaira, isComp, lagosDay, PAYMENT_METHODS, type Sale } from "@/lib/ticket-types";
 import { refundSaleAction, resendEmailsAction } from "./actions";
 import { IconClose, IconSearch } from "./ui/Icons";
 
 const PAGE = 50;
-type Filter = "all" | Sale["status"];
+/** A sale's status as shown here: complimentary (promo) orders get their own, apart from paid ones. */
+type Shown = Sale["status"] | "comp";
+const shownStatus = (s: Sale): Shown => (s.status === "paid" && isComp(s) ? "comp" : s.status);
+type Filter = "all" | Shown;
 const FILTERS: [Filter, string][] = [
   ["all", "All"],
   ["paid", "Paid"],
+  ["comp", "Complimentary"],
   ["pending", "Awaiting payment"],
   ["refunded", "Refunded"],
   ["expired", "Expired"],
 ];
 
-const STATUS: Record<Sale["status"], { label: string; cls: string }> = {
+const STATUS: Record<Shown, { label: string; cls: string }> = {
   paid: { label: "Paid", cls: "ad-pill-on-sale" },
+  comp: { label: "Complimentary", cls: "ad-pill-comp" },
   pending: { label: "Awaiting payment", cls: "ad-pill-upcoming" },
   refunded: { label: "Refunded", cls: "" },
   expired: { label: "Expired", cls: "" },
@@ -68,8 +73,8 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
   // Status counts follow the ticket type picked, so "Paid 12" means 12 paid of that type.
   const counts = useMemo(() => {
     const ofTier = tier ? sales.filter((s) => s.tierId === tier) : sales;
-    const c: Record<Filter, number> = { all: ofTier.length, paid: 0, pending: 0, refunded: 0, expired: 0 };
-    for (const s of ofTier) c[s.status]++;
+    const c: Record<Filter, number> = { all: ofTier.length, paid: 0, comp: 0, pending: 0, refunded: 0, expired: 0 };
+    for (const s of ofTier) c[shownStatus(s)]++;
     return c;
   }, [sales, tier]);
 
@@ -86,13 +91,17 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
 
   // Paid orders per ticket type: how many people bought each one.
   const breakdown = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; people: number; orders: number; revenue: number }>();
+    const m = new Map<string, { id: string; name: string; people: number; orders: number; revenue: number; comps: number }>();
     for (const s of sales) {
       if (s.status !== "paid") continue;
-      const t = m.get(s.tierId) ?? { id: s.tierId, name: s.tierName, people: 0, orders: 0, revenue: 0 };
-      t.people += s.quantity * s.groupSize;
-      t.orders++;
-      t.revenue += s.totalNaira;
+      const t = m.get(s.tierId) ?? { id: s.tierId, name: s.tierName, people: 0, orders: 0, revenue: 0, comps: 0 };
+      // Complimentary tickets are shown in their own column, never as paid people or revenue.
+      if (isComp(s)) t.comps += s.quantity * s.groupSize;
+      else {
+        t.people += s.quantity * s.groupSize;
+        t.orders++;
+        t.revenue += s.totalNaira;
+      }
       m.set(s.tierId, t);
     }
     return [...m.values()].sort((a, b) => b.people - a.people);
@@ -103,7 +112,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
     const q = query.trim().toLowerCase();
     return sales.filter(
       (s) =>
-        (filter === "all" || s.status === filter) &&
+        (filter === "all" || shownStatus(s) === filter) &&
         (!tier || s.tierId === tier) &&
         (!q || `${s.buyerName} ${s.buyerEmail} ${s.tierName} ${s.note ?? ""} ${s.discountCode ?? ""}`.toLowerCase().includes(q)),
     );
@@ -111,7 +120,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
 
   // Paid orders in the current filter, for the footer total.
   const paidMatches = useMemo(() => {
-    const paid = matches.filter((s) => s.status === "paid");
+    const paid = matches.filter((s) => shownStatus(s) === "paid");
     return {
       orders: paid.length,
       tickets: paid.reduce((n, s) => n + s.quantity * s.groupSize, 0),
@@ -129,7 +138,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
       let g = out[out.length - 1];
       if (!g || g.day !== day) out.push((g = { day, sales: [], paidCount: 0, paidTotal: 0 }));
       g.sales.push(s);
-      if (s.status === "paid") {
+      if (shownStatus(s) === "paid") {
         g.paidCount++;
         g.paidTotal += s.totalNaira;
       }
@@ -152,6 +161,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
   }
 
   const people = breakdown.reduce((n, t) => n + t.people, 0);
+  const comps = breakdown.reduce((n, t) => n + t.comps, 0);
   const topPeople = Math.max(...breakdown.map((t) => t.people), 1);
 
   return (
@@ -161,7 +171,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
           <header className="ad-card-head ad-tb-head">
             <div>
               <h2>By ticket type</h2>
-              <p>Paid orders only · click a type to see its buyers</p>
+              <p>Paid orders only{comps > 0 ? ", with free promo tickets counted apart" : ""} · click a type to see its buyers</p>
             </div>
           </header>
           <div className="ad-table-wrap">
@@ -172,6 +182,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                   <th className="num">People</th>
                   <th className="num">Orders</th>
                   <th className="num">Revenue</th>
+                  {comps > 0 && <th className="num">Complimentary</th>}
                 </tr>
               </thead>
               <tbody>
@@ -205,6 +216,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                     </td>
                     <td className="num">{t.orders.toLocaleString("en-NG")}</td>
                     <td className="num">{naira(t.revenue)}</td>
+                    {comps > 0 && <td className="num">{t.comps ? t.comps.toLocaleString("en-NG") : "—"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -214,6 +226,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                   <td className="num">{people.toLocaleString("en-NG")}</td>
                   <td className="num">{breakdown.reduce((n, t) => n + t.orders, 0).toLocaleString("en-NG")}</td>
                   <td className="num">{naira(breakdown.reduce((n, t) => n + t.revenue, 0))}</td>
+                  {comps > 0 && <td className="num">{comps.toLocaleString("en-NG")}</td>}
                 </tr>
               </tfoot>
             </table>
@@ -294,7 +307,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                       </span>
                       <span className="ad-sl-status">
                         <span className="ad-tg-pills">
-                          <span className={`ad-pill ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+                          <span className={`ad-pill ${STATUS[shownStatus(s)].cls}`}>{STATUS[shownStatus(s)].label}</span>
                           {s.publicity && <span className="ad-pill ad-pill-publicity">Publicity</span>}
                           {s.oversold && <span className="ad-pill ad-pill-soldout">Oversold</span>}
                         </span>
@@ -366,7 +379,7 @@ function SaleDetails({ s, onClose }: { s: Sale; onClose: () => void }) {
       </header>
 
       <div className="ad-tg-pills ad-detail-pills">
-        <span className={`ad-pill ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span>
+        <span className={`ad-pill ${STATUS[shownStatus(s)].cls}`}>{STATUS[shownStatus(s)].label}</span>
         {s.publicity && <span className="ad-pill ad-pill-publicity">Publicity</span>}
         {s.oversold && <span className="ad-pill ad-pill-soldout">Oversold</span>}
         {email && <span className={`ad-pill ad-pill-email-${email.tone}`}>{email.label}</span>}
@@ -406,10 +419,10 @@ function SaleDetails({ s, onClose }: { s: Sale; onClose: () => void }) {
         )}
         <div className="ad-detail-total">
           <dt>Total</dt>
-          <dd>{naira(s.totalNaira)}</dd>
+          <dd>{isComp(s) ? "Free (complimentary, not counted as revenue)" : naira(s.totalNaira)}</dd>
         </div>
         <div>
-          <dt>Paid by</dt>
+          <dt>{isComp(s) ? "Type" : "Paid by"}</dt>
           <dd>{PAYMENT_METHODS[s.paymentMethod]}</dd>
         </div>
         <div>
@@ -445,11 +458,13 @@ function SaleDetails({ s, onClose }: { s: Sale; onClose: () => void }) {
                 const msg =
                   s.source === "online"
                     ? `Mark ${s.buyerName}'s order as refunded? This only updates the records and puts the tickets back on sale. Send the money back from your Bachs dashboard.`
-                    : `Refund ${s.buyerName}'s order? The tickets go back on sale.`;
+                    : isComp(s)
+                      ? `Cancel ${s.buyerName}'s complimentary tickets? They stop working at the door.`
+                      : `Refund ${s.buyerName}'s order? The tickets go back on sale.`;
                 if (!confirm(msg)) e.preventDefault();
               }}
             >
-              {s.source === "online" ? "Mark refunded" : "Refund"}
+              {s.source === "online" ? "Mark refunded" : isComp(s) ? "Cancel tickets" : "Refund"}
             </button>
           </form>
         </div>

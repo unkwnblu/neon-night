@@ -167,7 +167,8 @@ async function Overview() {
 
       <div className="ad-kpis">
         <Kpi icon={<IconWallet />} label="Revenue" value={naira(totals.revenue)} note={totals.refunds ? `${totals.refunds} refunded` : "After refunds"} />
-        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`} />
+        <Kpi icon={<IconTicket />} label="Tickets sold" value={totals.sold.toLocaleString("en-NG")} note={`${cap === null ? "No overall limit" : `of ${cap.toLocaleString("en-NG")} available`}${totals.comps ? ` · +${totals.comps.toLocaleString("en-NG")} complimentary` : ""}`}
+        />
         {totals.remaining === null ? (
           // No overall cap, so "tickets left" says nothing; recent momentum is more useful.
           <Kpi

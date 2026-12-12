@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireOwner } from "@/lib/admin-auth";
 import { getDashboard } from "@/lib/sales";
-import { formatNaira } from "@/lib/ticket-types";
+import { formatNaira, isComp } from "@/lib/ticket-types";
 import { IconWallet } from "../../ui/Icons";
 import { Card, PageHeader, PageSkeleton } from "../../ui/PageHeader";
 import { checkSetup } from "../../ui/setup";
@@ -25,7 +25,8 @@ async function Publicity() {
   if (notice) return notice;
   await requireOwner();
   const { sales, totals } = await getDashboard({ owner: true });
-  const paid = sales.filter((s) => s.status === "paid");
+  // Complimentary tickets carry no money, so there's nothing to move.
+  const paid = sales.filter((s) => s.status === "paid" && !isComp(s));
 
   return (
     <>

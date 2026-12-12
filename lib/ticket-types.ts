@@ -145,10 +145,17 @@ export const PAYMENT_METHODS = {
   pos: "POS",
   other: "Other",
   online: "Online (Bachs)",
+  complimentary: "Complimentary (promo)",
 } as const;
 /** Methods an admin can pick when recording a sale by hand. */
-export const MANUAL_METHODS = ["transfer", "cash", "pos", "other"] as const;
+export const MANUAL_METHODS = ["transfer", "cash", "pos", "other", "complimentary"] as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
+
+/**
+ * A free promo ticket recorded from /admin. Its tickets work at the door and take a place in the tier,
+ * but it never counts as a paid order or as revenue.
+ */
+export const isComp = (s: { paymentMethod: PaymentMethod }) => s.paymentMethod === "complimentary";
 
 export type Sale = {
   id: string;

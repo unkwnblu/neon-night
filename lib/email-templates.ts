@@ -88,7 +88,11 @@ function row(label: string, value: string, strong = false) {
 /** What was bought and paid, so the tickets email doubles as the receipt. */
 function orderSummary(o: OrderForEmail) {
   const paidWith =
-    o.totalNaira === 0 ? "Nothing to pay" : o.paymentMethod === "online" ? "Online payment (Bachs)" : PAYMENT_METHODS[o.paymentMethod];
+    o.paymentMethod === "complimentary"
+      ? "Complimentary"
+      : o.totalNaira === 0
+        ? "Nothing to pay"
+        : o.paymentMethod === "online" ? "Online payment (Bachs)" : PAYMENT_METHODS[o.paymentMethod];
   const html = card(`
   <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${C.neon};font-weight:bold;">Your order</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;">

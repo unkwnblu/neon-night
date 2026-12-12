@@ -38,8 +38,11 @@ function SaleFields({
   const v = state.values;
   const [tierId, setTierId] = useState(v?.tierId ?? "");
   const [qty, setQty] = useState(v?.quantity ?? "1");
+  const [method, setMethod] = useState(v?.paymentMethod ?? "transfer");
+  const comp = method === "complimentary";
   const tier = tiers.find((t) => t.id === tierId);
   const total = tier && /^\d+$/.test(qty) ? tier.priceNaira * Number(qty) : null;
+  const people = tier && /^\d+$/.test(qty) ? Number(qty) * tier.groupSize : null;
 
   return (
     <form action={action} className="admin-form" noValidate>
@@ -66,7 +69,7 @@ function SaleFields({
         <input name="buyerEmail" type="email" defaultValue={v?.buyerEmail} autoComplete="off" required />
       </Field>
       <Field label="Paid by" error={errors.paymentMethod}>
-        <select name="paymentMethod" defaultValue={v?.paymentMethod ?? "transfer"} required>
+        <select name="paymentMethod" defaultValue={v?.paymentMethod ?? "transfer"} onChange={(e) => setMethod(e.target.value)} required>
           {MANUAL_METHODS.map((value) => (
             <option key={value} value={value}>
               {PAYMENT_METHODS[value]}
@@ -75,13 +78,25 @@ function SaleFields({
         </select>
       </Field>
       <Field label="Note (optional)" error={errors.note}>
-        <input name="note" defaultValue={v?.note} placeholder="e.g. transfer ref" maxLength={300} />
+        <input name="note" defaultValue={v?.note} placeholder={comp ? "e.g. influencer promo, MC" : "e.g. transfer ref"} maxLength={300} />
       </Field>
+      {comp && (
+        <p className="ad-comp-note admin-wide">
+          Free promo ticket: it&apos;s emailed and works at the door, and takes a place in the tier, but it isn&apos;t counted as a
+          paid order or as revenue.
+        </p>
+      )}
 
       {errors.form && <p className="admin-error admin-wide" role="alert">{errors.form}</p>}
       <div className="admin-actions admin-wide">
         <button className="admin-btn" disabled={pending}>
-          {pending ? "Recording…" : total !== null ? `Record sale · ${formatNaira(total)}` : "Record sale"}
+          {pending
+            ? "Recording…"
+            : comp
+              ? `Issue complimentary ${people === 1 ? "ticket" : "tickets"}${people && people > 1 ? ` · ${people}` : ""}`
+              : total !== null
+                ? `Record sale · ${formatNaira(total)}`
+                : "Record sale"}
         </button>
         {state.saved && !pending && !inDialog && <span className="admin-ok">Sale recorded</span>}
       </div>

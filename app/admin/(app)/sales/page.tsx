@@ -35,7 +35,8 @@ async function Sales() {
       />
       <div className="ad-kpis">
         <SalesStat icon={<IconWallet />} label="Revenue" value={naira(totals.revenue)} note={totals.orders ? `${naira(avg)} average order` : "No paid orders yet"} />
-        <SalesStat icon={<IconTicket />} label="Paid orders" value={totals.orders.toLocaleString("en-NG")} note={`${totals.sold.toLocaleString("en-NG")} tickets · ${totals.online} online`} />
+        <SalesStat icon={<IconTicket />} label="Paid orders" value={totals.orders.toLocaleString("en-NG")} note={`${totals.sold.toLocaleString("en-NG")} tickets · ${totals.online} online${totals.comps ? ` · ${totals.comps.toLocaleString("en-NG")} complimentary` : ""}`}
+        />
         <SalesStat
           icon={<IconCalendar />}
           label="Awaiting payment"
