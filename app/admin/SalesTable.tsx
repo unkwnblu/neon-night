@@ -91,17 +91,14 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
 
   // Paid orders per ticket type: how many people bought each one.
   const breakdown = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; people: number; orders: number; revenue: number; comps: number }>();
+    const m = new Map<string, { id: string; name: string; people: number; orders: number; revenue: number }>();
     for (const s of sales) {
-      if (s.status !== "paid") continue;
-      const t = m.get(s.tierId) ?? { id: s.tierId, name: s.tierName, people: 0, orders: 0, revenue: 0, comps: 0 };
-      // Complimentary tickets are shown in their own column, never as paid people or revenue.
-      if (isComp(s)) t.comps += s.quantity * s.groupSize;
-      else {
-        t.people += s.quantity * s.groupSize;
-        t.orders++;
-        t.revenue += s.totalNaira;
-      }
+      // Complimentary (promo) tickets aren't paid for, so they're left out.
+      if (s.status !== "paid" || isComp(s)) continue;
+      const t = m.get(s.tierId) ?? { id: s.tierId, name: s.tierName, people: 0, orders: 0, revenue: 0 };
+      t.people += s.quantity * s.groupSize;
+      t.orders++;
+      t.revenue += s.totalNaira;
       m.set(s.tierId, t);
     }
     return [...m.values()].sort((a, b) => b.people - a.people);
@@ -161,7 +158,6 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
   }
 
   const people = breakdown.reduce((n, t) => n + t.people, 0);
-  const comps = breakdown.reduce((n, t) => n + t.comps, 0);
   const topPeople = Math.max(...breakdown.map((t) => t.people), 1);
 
   return (
@@ -171,7 +167,7 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
           <header className="ad-card-head ad-tb-head">
             <div>
               <h2>By ticket type</h2>
-              <p>Paid orders only{comps > 0 ? ", with free promo tickets counted apart" : ""} · click a type to see its buyers</p>
+              <p>Paid orders only · click a type to see its buyers</p>
             </div>
           </header>
           <div className="ad-table-wrap">
@@ -182,7 +178,6 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                   <th className="num">People</th>
                   <th className="num">Orders</th>
                   <th className="num">Revenue</th>
-                  {comps > 0 && <th className="num">Complimentary</th>}
                 </tr>
               </thead>
               <tbody>
@@ -216,7 +211,6 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                     </td>
                     <td className="num">{t.orders.toLocaleString("en-NG")}</td>
                     <td className="num">{naira(t.revenue)}</td>
-                    {comps > 0 && <td className="num">{t.comps ? t.comps.toLocaleString("en-NG") : "—"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -226,7 +220,6 @@ export function SalesTable({ sales }: { sales: Sale[] }) {
                   <td className="num">{people.toLocaleString("en-NG")}</td>
                   <td className="num">{breakdown.reduce((n, t) => n + t.orders, 0).toLocaleString("en-NG")}</td>
                   <td className="num">{naira(breakdown.reduce((n, t) => n + t.revenue, 0))}</td>
-                  {comps > 0 && <td className="num">{comps.toLocaleString("en-NG")}</td>}
                 </tr>
               </tfoot>
             </table>
